@@ -1,6 +1,6 @@
-const API_KEY = "743ec2f70d160e061433edac4bad6506";
+const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const BASE_URL = "https://api.themoviedb.org/3";
-const YOUTUBE_API_KEY = "AIzaSyBSRdoGTg_3QHf3LI0eOjr_ekN5Q86rKCs";
+const YOUTUBE_API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
 const OFFICIAL_DISTRIBUTOR_KEYWORDS = [
   "goldmines",
