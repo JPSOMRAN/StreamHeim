@@ -1,7 +1,7 @@
 import MovieCard from "../Components/MovieCard";
 import MovieModal from "../Components/MovieModal";
 import { useState, useEffect } from "react";
-import { searchMovies, getMoviesByCategory } from "../services/api";
+import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
 import "../css/Home.css";
 
 const CATEGORIES = [
@@ -9,11 +9,10 @@ const CATEGORIES = [
   { id: "web_series", label: "Web Series" },
   { id: "popular", label: "Popular" },
   { id: "indian", label: "Indian" },
-  //{ id: "free", label: "Free & Ad-Supported" },
+  { id: "free", label: "Free & Ad-Supported" },
   { id: "hollywood", label: "Hollywood" },
   { id: "asian", label: "Asian" },
   { id: "trending", label: "Trending" },
- // { id: "yet_to_come", label: "Yet to Come" },
 ];
 
 const REGIONAL_IDS = new Set(["indian", "hollywood", "asian"]);
@@ -26,7 +25,6 @@ function Home() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Reset to default Home ("All") when StreamHeim logo or Home link is clicked
   useEffect(() => {
     const onResetHome = () => {
       setSearchQuery("");
@@ -39,7 +37,6 @@ function Home() {
     return () => window.removeEventListener("streamheim:reset-home", onResetHome);
   }, []);
 
-  // Load category movies/series when search box is empty
   useEffect(() => {
     if (searchQuery.trim()) return;
 
@@ -60,7 +57,6 @@ function Home() {
     loadCategoryMovies();
   }, [activeCategory, searchQuery]);
 
-  // Search titles (scoped to activeCategory when a regional filter is active)
   useEffect(() => {
     if (!searchQuery.trim()) return;
 
@@ -150,18 +146,24 @@ function Home() {
         </div>
       ) : (
         <div className="movies-grid">
-          {movies.map((item) => (
-            <MovieCard
-              movie={item}
-              key={`${item.media_type || "movie"}-${item.id}`}
-              onSelect={(id) =>
-                setSelectedItem({
-                  id,
-                  mediaType: item.media_type || "movie",
-                })
-              }
-            />
-          ))}
+          {movies.map((item) => {
+            const resolvedType = detectMediaType(
+              item,
+              activeCategory === "web_series" ? "tv" : "movie"
+            );
+            return (
+              <MovieCard
+                movie={{ ...item, media_type: resolvedType }}
+                key={`${resolvedType}-${item.id}`}
+                onSelect={(id) =>
+                  setSelectedItem({
+                    id,
+                    mediaType: resolvedType,
+                  })
+                }
+              />
+            );
+          })}
         </div>
       )}
 

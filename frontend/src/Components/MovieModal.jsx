@@ -7,8 +7,9 @@ import {
 import "../css/MovieModal.css";
 
 function getProviderUrl(providerName, title, fallbackLink) {
-  const encoded = encodeURIComponent(title);
-  const name = providerName.toLowerCase();
+  const safeTitle = title || "";
+  const encoded = encodeURIComponent(safeTitle);
+  const name = (providerName || "").toLowerCase();
 
   if (name.includes("netflix")) return `https://www.netflix.com/search?q=${encoded}`;
   if (name.includes("amazon") || name.includes("prime"))
@@ -26,11 +27,11 @@ function getProviderUrl(providerName, title, fallbackLink) {
 
   return (
     fallbackLink ||
-    `https://www.google.com/search?q=watch+${encoded}+on+${encodeURIComponent(providerName)}`
+    `https://www.justwatch.com/in/search?q=${encoded}`
   );
 }
 
-function MovieModal({ movieId, onClose }) {
+function MovieModal({ movieId, mediaType = "movie", onClose }) {
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [publicStream, setPublicStream] = useState(null);
@@ -39,6 +40,10 @@ function MovieModal({ movieId, onClose }) {
   const [playMode, setPlayMode] = useState("trailer");
 
   useEffect(() => {
+    if (!movieId) return;
+
+    let cancelled = false;
+
     const fetchDetails = async () => {
       setLoading(true);
       setPlayMode("trailer");
@@ -47,28 +52,52 @@ function MovieModal({ movieId, onClose }) {
       setFullYouTube(null);
 
       try {
-        const data = await getMovieDetails(movieId);
+        const data = await getMovieDetails(movieId, mediaType);
+        if (cancelled) return;
         setDetails(data);
 
-        const year = data?.release_date?.split("-")[0] || "";
-        const mp4 = await searchPublicDomainMp4(data.title, year);
-        if (mp4) {
-          setPublicStream(mp4);
-          setSelectedMp4Url(mp4.defaultUrl);
+        const resolvedType = data?.media_type || mediaType || "movie";
+        const resolvedTitle = data?.title || data?.name || "";
+        const rawDate = data?.release_date || data?.first_air_date || "";
+        const year = rawDate.split("-")[0] || "";
+
+        if (!resolvedTitle) return;
+
+        if (resolvedType === "movie") {
+          const mp4 = await searchPublicDomainMp4(resolvedTitle, year);
+          if (cancelled) return;
+
+          if (mp4) {
+            setPublicStream(mp4);
+            setSelectedMp4Url(mp4.defaultUrl);
+          } else {
+            const yt = await searchFullMovieOnYouTube(resolvedTitle, year, false);
+            if (!cancelled && yt) setFullYouTube(yt);
+          }
         } else {
-          const yt = await searchFullMovieOnYouTube(data.title, year);
-          if (yt) setFullYouTube(yt);
+          const ytEpisode = await searchFullMovieOnYouTube(resolvedTitle, year, true);
+          if (!cancelled && ytEpisode) setFullYouTube(ytEpisode);
         }
       } catch (err) {
         console.error(err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
+
     fetchDetails();
-  }, [movieId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [movieId, mediaType]);
 
   if (!movieId) return null;
+
+  const displayTitle = details?.title || details?.name || "Untitled";
+  const rawDate = details?.release_date || details?.first_air_date || "";
+  const releaseYear = rawDate.split("-")[0] || "";
+  const runtimeMinutes = details?.runtime || details?.episode_run_time?.[0] || 0;
+  const isSeries = (details?.media_type || mediaType) === "tv";
 
   const trailer =
     details?.videos?.results?.find(
@@ -86,7 +115,10 @@ function MovieModal({ movieId, onClose }) {
   ];
   const streamProviders = providersData?.flatrate || [];
   const rentProviders = providersData?.rent || [];
-  const releaseYear = details?.release_date?.split("-")[0] || "";
+
+  const fallbackWatchUrl =
+    providersData?.link ||
+    `https://www.justwatch.com/in/search?q=${encodeURIComponent(displayTitle)}`;
 
   const isFreeInApp = Boolean(publicStream || fullYouTube);
 
@@ -98,7 +130,7 @@ function MovieModal({ movieId, onClose }) {
         </button>
 
         {loading || !details ? (
-          <div className="modal-loading">Loading movie & availability...</div>
+          <div className="modal-loading">Loading title & availability...</div>
         ) : (
           <>
             {playMode === "full" && selectedMp4Url ? (
@@ -122,7 +154,7 @@ function MovieModal({ movieId, onClose }) {
                 <iframe
                   key={fullYouTube.videoId}
                   src={`https://www.youtube.com/embed/${fullYouTube.videoId}?autoplay=1&vq=hd1080`}
-                  title={details.title}
+                  title={displayTitle}
                   allow="autoplay; encrypted-media"
                   allowFullScreen
                 />
@@ -132,7 +164,7 @@ function MovieModal({ movieId, onClose }) {
                 <iframe
                   key={trailer.key}
                   src={`https://www.youtube.com/embed/${trailer.key}?autoplay=1&vq=hd1080`}
-                  title={details.title}
+                  title={displayTitle}
                   allow="autoplay; encrypted-media"
                   allowFullScreen
                 />
@@ -142,7 +174,7 @@ function MovieModal({ movieId, onClose }) {
                 <img
                   className="modal-backdrop-img"
                   src={`https://image.tmdb.org/t/p/w1280${details.backdrop_path}`}
-                  alt={details.title}
+                  alt={displayTitle}
                 />
               )
             )}
@@ -150,7 +182,7 @@ function MovieModal({ movieId, onClose }) {
             <div className="modal-body">
               <div className="modal-title-row">
                 <div>
-                  <h2>{details.title}</h2>
+                  <h2>{displayTitle}</h2>
                   {isFreeInApp && (
                     <span className="free-badge">
                       {publicStream
@@ -174,7 +206,7 @@ function MovieModal({ movieId, onClose }) {
                       className={`youtube-watch-btn ${playMode === "full" ? "active" : ""}`}
                       onClick={() => setPlayMode("full")}
                     >
-                      ▶ Watch Full Movie Free
+                      {isSeries ? "▶ Watch Full Episode Free" : "▶ Watch Full Movie Free"}
                     </button>
                   )}
                   {playMode === "full" && publicStream?.qualities?.length > 1 && (
@@ -195,15 +227,21 @@ function MovieModal({ movieId, onClose }) {
               </div>
 
               <div className="modal-meta">
-                <span className="rating-pill">
-                  ★ {details.vote_average?.toFixed(1)}
-                </span>
-                <span>{releaseYear}</span>
-                {details.runtime > 0 && <span>{details.runtime} min</span>}
+                {details.vote_average > 0 && (
+                  <span className="rating-pill">
+                    ★ {details.vote_average.toFixed(1)}
+                  </span>
+                )}
+                {releaseYear && <span>{releaseYear}</span>}
+                {runtimeMinutes > 0 && (
+                  <span>{isSeries ? `~${runtimeMinutes} min/ep` : `${runtimeMinutes} min`}</span>
+                )}
                 <span>{details.genres?.map((g) => g.name).join(" • ")}</span>
               </div>
 
-              <p className="modal-overview">{details.overview}</p>
+              <p className="modal-overview">
+                {details.overview || "Synopsis not available for this title."}
+              </p>
 
               <div className="modal-section">
                 <h4>Where to Watch</h4>
@@ -215,17 +253,19 @@ function MovieModal({ movieId, onClose }) {
                         key={provider.provider_id}
                         href={getProviderUrl(
                           provider.provider_name,
-                          details.title,
-                          providersData?.link
+                          displayTitle,
+                          fallbackWatchUrl
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="provider-chip free-chip"
                       >
-                        <img
-                          src={`https://image.tmdb.org/t/p/w92${provider.logo_path}`}
-                          alt={provider.provider_name}
-                        />
+                        {provider.logo_path && (
+                          <img
+                            src={`https://image.tmdb.org/t/p/w92${provider.logo_path}`}
+                            alt={provider.provider_name}
+                          />
+                        )}
                         <span>{provider.provider_name} (Free) ↗</span>
                       </a>
                     ))}
@@ -239,17 +279,19 @@ function MovieModal({ movieId, onClose }) {
                         key={provider.provider_id}
                         href={getProviderUrl(
                           provider.provider_name,
-                          details.title,
-                          providersData?.link
+                          displayTitle,
+                          fallbackWatchUrl
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="provider-chip"
                       >
-                        <img
-                          src={`https://image.tmdb.org/t/p/w92${provider.logo_path}`}
-                          alt={provider.provider_name}
-                        />
+                        {provider.logo_path && (
+                          <img
+                            src={`https://image.tmdb.org/t/p/w92${provider.logo_path}`}
+                            alt={provider.provider_name}
+                          />
+                        )}
                         <span>{provider.provider_name} ↗</span>
                       </a>
                     ))}
@@ -261,27 +303,37 @@ function MovieModal({ movieId, onClose }) {
                         key={provider.provider_id}
                         href={getProviderUrl(
                           provider.provider_name,
-                          details.title,
-                          providersData?.link
+                          displayTitle,
+                          fallbackWatchUrl
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="provider-chip"
                       >
-                        <img
-                          src={`https://image.tmdb.org/t/p/w92${provider.logo_path}`}
-                          alt={provider.provider_name}
-                        />
+                        {provider.logo_path && (
+                          <img
+                            src={`https://image.tmdb.org/t/p/w92${provider.logo_path}`}
+                            alt={provider.provider_name}
+                          />
+                        )}
                         <span>{provider.provider_name} (Rent) ↗</span>
                       </a>
                     ))}
                   </div>
                 ) : (
-                  !isFreeInApp &&
                   freeProviders.length === 0 && (
-                    <p className="not-streaming">
-                      Not currently available on subscription OTT.
-                    </p>
+                    <div className="not-streaming">
+                      <span>No direct OTT subscription feed listed in your region. </span>
+                      <a
+                        href={fallbackWatchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="provider-chip"
+                        style={{ display: "inline-flex", marginTop: "0.4rem" }}
+                      >
+                        <span>Search Streaming Availability on JustWatch ↗</span>
+                      </a>
+                    </div>
                   )
                 )}
               </div>
