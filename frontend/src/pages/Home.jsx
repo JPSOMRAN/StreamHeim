@@ -1,27 +1,39 @@
 import MovieCard from "../Components/MovieCard";
-import MovieModal from "../Components/MovieModal";
 import { useState, useEffect } from "react";
+<<<<<<< HEAD
 import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
+=======
+import { useNavigate } from "react-router-dom";
+import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
+import { useMovieContext } from "../context/MovieContext";
+>>>>>>> b9c449e (Chosen One)
 import "../css/Home.css";
 
 const CATEGORIES = [
   { id: "all", label: "All" },
-  { id: "web_series", label: "Web Series" },
-  { id: "popular", label: "Popular" },
+  { id: "free_movies", label: "Free Movies" },
   { id: "indian", label: "Indian" },
+<<<<<<< HEAD
   { id: "free", label: "Free & Ad-Supported" },
+=======
+>>>>>>> b9c449e (Chosen One)
   { id: "hollywood", label: "Hollywood" },
   { id: "asian", label: "Asian" },
+  { id: "european", label: "European" },
+  { id: "web_series", label: "Web Series" },
+  { id: "popular", label: "Popular" },
   { id: "trending", label: "Trending" },
 ];
 
-const REGIONAL_IDS = new Set(["indian", "hollywood", "asian"]);
+const REGIONAL_IDS = new Set(["indian", "hollywood", "asian", "european"]);
 
 function Home() {
+  const navigate = useNavigate();
+  const { watchHistory } = useMovieContext();
+
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [movies, setMovies] = useState([]);
-  const [selectedItem, setSelectedItem] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -29,7 +41,6 @@ function Home() {
     const onResetHome = () => {
       setSearchQuery("");
       setActiveCategory("all");
-      setSelectedItem(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
@@ -93,12 +104,20 @@ function Home() {
     }
   };
 
+  const openDetailPage = (item, fallbackType) => {
+    const resolvedType = detectMediaType(item, fallbackType);
+    navigate(`/title/${resolvedType}/${item.id}`, {
+      state: { item: { ...item, media_type: resolvedType } },
+    });
+  };
+
   const activeLabel = CATEGORIES.find((c) => c.id === activeCategory)?.label;
   const isRegional = REGIONAL_IDS.has(activeCategory);
+  const trimmedQuery = searchQuery.trim();
 
   return (
     <div className="home">
-      <form onSubmit={handleSearch} className="search-form">
+      <form onSubmit={handleSearch} className="search-form gloss-panel">
         <input
           type="text"
           placeholder={
@@ -119,8 +138,9 @@ function Home() {
         {CATEGORIES.map((cat) => (
           <button
             key={cat.id}
+            type="button"
             className={`category-pill ${
-              activeCategory === cat.id && (!searchQuery.trim() || REGIONAL_IDS.has(cat.id))
+              activeCategory === cat.id && (!trimmedQuery || REGIONAL_IDS.has(cat.id))
                 ? "active"
                 : ""
             }`}
@@ -136,13 +156,47 @@ function Home() {
         ))}
       </div>
 
+      {watchHistory.length > 0 && !trimmedQuery && (
+        <section className="history-section gloss-panel">
+          <div className="section-heading-row">
+            <h2>Watch History</h2>
+            <span>{watchHistory.length} watched</span>
+          </div>
+          <div className="history-strip">
+            {watchHistory.slice(0, 6).map((entry) => (
+              <div
+                key={`${entry.media_type}-${entry.id}`}
+                className="history-rect-card"
+                onClick={() => openDetailPage(entry, entry.media_type)}
+              >
+                <img
+                  src={
+                    entry.poster_path
+                      ? `https://image.tmdb.org/t/p/w342${entry.poster_path}`
+                      : entry.custom_poster_url ||
+                        "https://via.placeholder.com/300x180?text=StreamHeim"
+                  }
+                  alt={entry.title}
+                />
+                <div className="history-rect-info">
+                  <strong>{entry.title}</strong>
+                  <span>{entry.media_type === "tv" ? "Series" : "Movie"}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {error && <div className="error-message">{error}</div>}
 
       {loading ? (
         <div className="loading">Loading...</div>
       ) : movies.length === 0 ? (
         <div className="loading">
-          No {isRegional ? `${activeLabel} ` : ""}titles found for "{searchQuery}".
+          {trimmedQuery
+            ? `No ${isRegional ? `${activeLabel} ` : ""}titles found for "${trimmedQuery}".`
+            : `No titles available right now under ${activeLabel || "this filter"}.`}
         </div>
       ) : (
         <div className="movies-grid">
@@ -154,6 +208,7 @@ function Home() {
             return (
               <MovieCard
                 movie={{ ...item, media_type: resolvedType }}
+<<<<<<< HEAD
                 key={`${resolvedType}-${item.id}`}
                 onSelect={(id) =>
                   setSelectedItem({
@@ -161,18 +216,14 @@ function Home() {
                     mediaType: resolvedType,
                   })
                 }
+=======
+                key={`${resolvedType}-${item.id}-${item.youtube_video_id || ""}`}
+                onSelect={() => openDetailPage(item, resolvedType)}
+>>>>>>> b9c449e (Chosen One)
               />
             );
           })}
         </div>
-      )}
-
-      {selectedItem && (
-        <MovieModal
-          movieId={selectedItem.id}
-          mediaType={selectedItem.mediaType}
-          onClose={() => setSelectedItem(null)}
-        />
       )}
     </div>
   );

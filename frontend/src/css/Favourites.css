@@ -1,54 +1,69 @@
-.favourites,
-.favorites {
-  padding: 2rem 1.5rem;
+.favourites {
+  padding: 2rem 1.5rem 3rem;
   width: 100%;
   box-sizing: border-box;
 }
 
-.favourites h2,
-.favorites h2 {
-  margin-bottom: 2rem;
-  text-align: center;
-  font-size: 2.2rem;
+.fav-header-bar {
+  max-width: 1520px;
+  margin: 0 auto 2rem;
+  padding: 0 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.fav-header-bar h2 {
+  margin: 0;
+  font-size: 1.9rem;
   color: #ffffff;
 }
 
-.favourites-empty,
-.favorites-empty {
+.fav-switch-group {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.fav-switch-btn {
+  background: rgba(22, 26, 37, 0.7);
+  backdrop-filter: blur(12px);
+  color: #d4d4d8;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0.55rem 1.15rem;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.fav-switch-btn.active,
+.fav-switch-btn:hover {
+  background: linear-gradient(135deg, #e50914, #b91c1c);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.favourites-empty.gloss-panel {
   text-align: center;
-  padding: 4rem 2rem;
-  background-color: #161b26;
-  border: 1px solid #2a3142;
-  border-radius: 12px;
-  margin: 3rem auto;
+  padding: 3.5rem 2rem;
+  background: rgba(20, 23, 32, 0.68);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  margin: 2.5rem auto;
   max-width: 600px;
 }
 
-.favourites-empty h2,
-.favorites-empty h2 {
-  margin-bottom: 1rem;
-  font-size: 1.85rem;
-  color: #e50914;
+.favourites-empty h2 {
+  margin-bottom: 0.85rem;
+  font-size: 1.75rem;
+  color: #ffffff;
 }
 
-.favourites-empty p,
-.favorites-empty p {
+.favourites-empty p {
   color: #a1a1aa;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   line-height: 1.6;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.movies-grid > * {
-  animation: fadeIn 0.3s ease-out forwards;
 }

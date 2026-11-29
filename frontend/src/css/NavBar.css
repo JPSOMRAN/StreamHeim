@@ -1,16 +1,21 @@
-.navbar {
-  background-color: #07080b;
-  border-bottom: 1px solid #1f2430;
-  padding: 1rem 2rem;
+.navbar.gloss-nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(10, 12, 17, 0.72);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.9rem 2rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
 }
 
 .navbar-brand a {
   color: #ffffff;
-  font-size: 1.65rem;
+  font-size: 1.6rem;
   font-weight: 800;
   letter-spacing: -0.5px;
   text-decoration: none;
@@ -22,58 +27,62 @@
 
 .navbar-links {
   display: flex;
-  gap: 2rem;
+  align-items: center;
+  gap: 1.25rem;
 }
 
 .nav-link {
-  color: #d4d4d8;
-  font-size: 1rem;
+  color: #e4e4e7;
+  font-size: 0.96rem;
   font-weight: 600;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
+  padding: 0.48rem 0.95rem;
+  border-radius: 999px;
   text-decoration: none;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
 }
 
 .nav-link:hover {
-  background-color: rgba(229, 9, 20, 0.15);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
-@media (max-width: 768px) {
-  .navbar {
-    padding: 1rem;
-  }
-
-  .navbar-brand a {
-    font-size: 1.3rem;
-  }
-
-  .navbar-links {
-    gap: 1rem;
-  }
-
-  .nav-link {
-    padding: 0.5rem;
-  }
-}
 .nav-auth-btn {
-  background-color: #161b26;
+  background: rgba(255, 255, 255, 0.07);
   color: #ffffff;
-  border: 1px solid #2a3142;
-  padding: 0.42rem 0.85rem;
-  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 0.46rem 0.95rem;
+  border-radius: 999px;
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+  backdrop-filter: blur(10px);
   transition: all 0.2s ease;
 }
 
 .nav-auth-btn.signin {
-  background-color: #e50914;
-  border-color: #e50914;
+  background: linear-gradient(135deg, #e50914, #b91c1c);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .nav-auth-btn:hover {
-  opacity: 0.9;
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+@media (max-width: 768px) {
+  .navbar.gloss-nav {
+    padding: 0.85rem 1rem;
+  }
+  .navbar-brand a {
+    font-size: 1.3rem;
+  }
+  .navbar-links {
+    gap: 0.5rem;
+  }
+  .nav-link {
+    padding: 0.42rem 0.7rem;
+    font-size: 0.88rem;
+  }
 }

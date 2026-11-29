@@ -10,7 +10,7 @@ function NavBar() {
   };
 
   return (
-    <nav className="navbar">
+    <nav className="navbar gloss-nav">
       <div className="navbar-brand">
         <Link to="/" onClick={handleResetHome}>
           Stream<span className="brand-accent">Heim</span>
