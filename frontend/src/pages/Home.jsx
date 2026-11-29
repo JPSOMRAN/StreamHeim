@@ -9,7 +9,7 @@ const CATEGORIES = [
   { id: "web_series", label: "Web Series" },
   { id: "popular", label: "Popular" },
   { id: "indian", label: "Indian" },
-  { id: "free", label: "Free & Ad-Supported" },
+  //{ id: "free", label: "Free & Ad-Supported" },
   { id: "hollywood", label: "Hollywood" },
   { id: "asian", label: "Asian" },
   { id: "trending", label: "Trending" },
