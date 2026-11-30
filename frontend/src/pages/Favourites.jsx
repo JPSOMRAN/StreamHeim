@@ -60,6 +60,7 @@ function Favourites() {
         </div>
       )}
     </div>
+    
   );
 }
 
