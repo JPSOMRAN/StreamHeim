@@ -6,6 +6,7 @@ import {
 } from "../services/api";
 import "../css/MovieModal.css";
 
+
 function getProviderUrl(providerName, title, fallbackLink) {
   const safeTitle = title || "";
   const encoded = encodeURIComponent(safeTitle);
