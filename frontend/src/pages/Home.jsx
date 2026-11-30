@@ -6,6 +6,7 @@ import { useMovieContext } from "../context/MovieContext";
 import "../css/Home.css";
 
 const CATEGORIES = [
+
   { id: "all", label: "All" },
   { id: "free_movies", label: "Free Movies" },
   { id: "indian", label: "Indian" },
@@ -15,6 +16,7 @@ const CATEGORIES = [
   { id: "web_series", label: "Web Series" },
   { id: "popular", label: "Popular" },
   { id: "trending", label: "Trending" },
+  
 ];
 
 const REGIONAL_IDS = new Set(["indian", "hollywood", "asian", "european"]);
