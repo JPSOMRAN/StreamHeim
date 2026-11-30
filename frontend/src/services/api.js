@@ -131,19 +131,12 @@ const BLOCKED_CLIP_WORDS = [
 const INDIAN_LANGUAGES = "hi|te|ta|ml|kn|bn|mr|pa|or|gu";
 
 const REGION_COUNTRIES = {
-<<<<<<< HEAD
-  asian:
-    "IN|KR|JP|CN|HK|TW|TR|AE|SA|IR|LB|JO|KW|QA|PK|BD|LK|TH|ID|PH|VN|MY|SG",
-  western: "US|CA|GB|FR|DE|IT|ES|SE|DK|NO|NL|PL|IE|BE|CH|AT|PT",
-  hollywood: "US|CA",
-=======
   indian: "IN",
   hollywood: "US|CA",
   asian:
     "IN|KR|JP|CN|HK|TW|TR|AE|SA|IR|LB|JO|KW|QA|PK|BD|LK|TH|ID|PH|VN|MY|SG",
   european: "GB|FR|DE|IT|ES|SE|DK|NO|NL|PL|IE|BE|CH|AT|PT",
   western: "US|CA|GB|FR|DE|IT|ES|SE|DK|NO|NL|PL|IE|BE|CH|AT|PT",
->>>>>>> b9c449e (Chosen One)
   latino: "MX|BR|AR|CO|CL|PE|VE|UY|EC|BO|PY|CU|DO|PR",
   african: "NG|ZA|EG|KE|GH|MA|TN|ET|SN|DZ",
 };
@@ -227,8 +220,6 @@ function parseDurationMinutes(isoDuration = "") {
   return Number(match[1] || 0) * 60 + Number(match[2] || 0);
 }
 
-<<<<<<< HEAD
-=======
 async function fetchPages(urlBuilder, maxPages = 6) {
   const pages = Array.from({ length: maxPages }, (_, idx) => idx + 1);
   const results = await Promise.all(
@@ -241,7 +232,6 @@ async function fetchPages(urlBuilder, maxPages = 6) {
   return results.flatMap((d) => d?.results || []);
 }
 
->>>>>>> b9c449e (Chosen One)
 export function detectMediaType(item, fallbackType = "movie") {
   if (!item) return fallbackType;
   if (item.media_type === "tv" || item.media_type === "movie") return item.media_type;
@@ -255,10 +245,7 @@ function normalizeItem(item, fallbackType = "movie") {
   const title = item.title || item.name || "Untitled";
   const release_date = item.release_date || item.first_air_date || "";
 
-<<<<<<< HEAD
   // Extract regional OTT providers (India first, fallback to US, plus JustWatch link)
-=======
->>>>>>> b9c449e (Chosen One)
   const providerResults = item["watch/providers"]?.results || {};
   const regionProviders = providerResults.IN || providerResults.US || {};
   const flatrateProviders = [
@@ -431,8 +418,8 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
 };
 
 /**
- * Fetches Free & Ad-Supported movies across Indian, Hollywood, Asian, and European regions
- * (with real TMDB posters + verified YouTube full movies).
+- Fetches Free & Ad-Supported movies across Indian, Hollywood, Asian, and European regions
+- (with real TMDB posters + verified YouTube full movies).
  */
 export const getGuaranteedFreeMovies = async () => {
   const [indianFree, hollywoodFree, asianFree, europeanFree, ytFree] =
@@ -477,13 +464,10 @@ export const getGuaranteedFreeMovies = async () => {
 };
 
 export const getMoviesByCategory = async (category = "all") => {
-<<<<<<< HEAD
-=======
   if (category === "free_movies" || category === "public_domain") {
     return getGuaranteedFreeMovies();
   }
 
->>>>>>> b9c449e (Chosen One)
   if (category === "all") {
     const [indianPop, hollywoodPop, asianPop, europeanPop] = await Promise.all([
       fetchPages(
@@ -509,21 +493,12 @@ export const getMoviesByCategory = async (category = "all") => {
     ]);
 
     const combined = [
-<<<<<<< HEAD
-      ...(globalPop.results || []).slice(0, 6),
-      ...(asianPop.results || []).slice(0, 5),
-      ...(westernPop.results || []).slice(0, 4),
-      ...(latinoPop.results || []).slice(0, 3),
-      ...(africanPop.results || []).slice(0, 3),
-    ]
-=======
       ...indianPop,
       ...hollywoodPop,
       ...asianPop,
       ...europeanPop,
     ]
       .filter((m) => Boolean(m.poster_path))
->>>>>>> b9c449e (Chosen One)
       .map((m) => normalizeItem(m, "movie"))
       .filter(Boolean);
 
@@ -532,13 +507,6 @@ export const getMoviesByCategory = async (category = "all") => {
   }
 
   if (category === "web_series") {
-<<<<<<< HEAD
-    const [inTvRes, trendingTvRes] = await Promise.all([
-      fetch(`${BASE_URL}/discover/tv?api_key=${API_KEY}&watch_region=IN&sort_by=popularity.desc&page=1`).then((r) => r.json()),
-      fetch(`${BASE_URL}/trending/tv/week?api_key=${API_KEY}`).then((r) => r.json()),
-    ]);
-    const combined = [...(trendingTvRes.results || []), ...(inTvRes.results || [])]
-=======
     const [inTv, trendingTv, globalTv] = await Promise.all([
       fetchPages(
         (p) =>
@@ -549,25 +517,18 @@ export const getMoviesByCategory = async (category = "all") => {
       fetchPages((p) => `${BASE_URL}/tv/popular?api_key=${API_KEY}&page=${p}`, 2),
     ]);
     const combined = [...trendingTv, ...inTv, ...globalTv]
->>>>>>> b9c449e (Chosen One)
       .map((s) => normalizeItem(s, "tv"))
       .filter(Boolean);
     return Array.from(new Map(combined.map((s) => [s.id, s])).values());
   }
 
   if (category === "popular") {
-<<<<<<< HEAD
-    const response = await fetch(`${BASE_URL}/movie/popular?api_key=${API_KEY}&page=1`);
-    const data = await response.json();
-    return (data.results || []).map((m) => normalizeItem(m, "movie")).filter(Boolean);
-=======
     const items = await fetchPages(
       (p) => `${BASE_URL}/movie/popular?api_key=${API_KEY}&page=${p}`,
       6
     );
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
->>>>>>> b9c449e (Chosen One)
   }
 
   if (category === "indian") {
@@ -576,29 +537,12 @@ export const getMoviesByCategory = async (category = "all") => {
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=IN&with_original_language=${INDIAN_LANGUAGES}&sort_by=popularity.desc&page=${p}`,
       6
     );
-<<<<<<< HEAD
-    const data = await response.json();
-    return (data.results || []).map((m) => normalizeItem(m, "movie")).filter(Boolean);
-  }
-
-  if (category === "free") {
-    const [freeMovies, freeSeries] = await Promise.all([
-      fetch(`${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=IN&with_watch_monetization_types=free|ads&sort_by=popularity.desc`).then((r) => r.json()),
-      fetch(`${BASE_URL}/discover/tv?api_key=${API_KEY}&watch_region=IN&with_watch_monetization_types=free|ads&sort_by=popularity.desc`).then((r) => r.json()),
-    ]);
-    const merged = [
-      ...(freeMovies.results || []).map((m) => normalizeItem(m, "movie")),
-      ...(freeSeries.results || []).map((s) => normalizeItem(s, "tv")),
-    ].filter(Boolean);
-    return merged.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
-=======
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
 
   if (category === "free") {
     return getGuaranteedFreeMovies();
->>>>>>> b9c449e (Chosen One)
   }
 
   if (category === "hollywood") {
@@ -607,13 +551,8 @@ export const getMoviesByCategory = async (category = "all") => {
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.hollywood}&with_original_language=en&sort_by=popularity.desc&page=${p}`,
       6
     );
-<<<<<<< HEAD
-    const data = await response.json();
-    return (data.results || []).map((m) => normalizeItem(m, "movie")).filter(Boolean);
-=======
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
->>>>>>> b9c449e (Chosen One)
   }
 
   if (category === "asian") {
@@ -622,32 +561,6 @@ export const getMoviesByCategory = async (category = "all") => {
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.asian}&sort_by=popularity.desc&page=${p}`,
       6
     );
-<<<<<<< HEAD
-    const data = await response.json();
-    return (data.results || []).map((m) => normalizeItem(m, "movie")).filter(Boolean);
-  }
-
-  if (category === "trending") {
-    const response = await fetch(`${BASE_URL}/trending/movie/week?api_key=${API_KEY}`);
-    const data = await response.json();
-    return (data.results || []).map((m) => normalizeItem(m, "movie")).filter(Boolean);
-  }
-
-  if (category === "yet_to_come") {
-    const [upcomingIn, upcomingGlobal] = await Promise.all([
-      fetch(`${BASE_URL}/movie/upcoming?api_key=${API_KEY}&region=IN&page=1`).then((r) => r.json()),
-      fetch(`${BASE_URL}/movie/upcoming?api_key=${API_KEY}&page=1`).then((r) => r.json()),
-    ]);
-    const merged = [...(upcomingIn.results || []), ...(upcomingGlobal.results || [])]
-      .map((m) => normalizeItem(m, "movie"))
-      .filter(Boolean);
-    return Array.from(new Map(merged.map((m) => [m.id, m])).values());
-  }
-
-  const response = await fetch(`${BASE_URL}/movie/popular?api_key=${API_KEY}`);
-  const data = await response.json();
-  return (data.results || []).map((m) => normalizeItem(m, "movie")).filter(Boolean);
-=======
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
@@ -679,7 +592,6 @@ export const getMoviesByCategory = async (category = "all") => {
   );
   const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
   return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
->>>>>>> b9c449e (Chosen One)
 };
 
 export const searchMovies = async (query, category = "all") => {
@@ -739,8 +651,6 @@ export const searchMovies = async (query, category = "all") => {
 };
 
 export const getMovieDetails = async (id, mediaType = "movie") => {
-<<<<<<< HEAD
-=======
   if (String(id).startsWith("yt-")) {
     const videoId = String(id).replace(/^yt-/, "");
     return {
@@ -759,17 +669,13 @@ export const getMovieDetails = async (id, mediaType = "movie") => {
     };
   }
 
->>>>>>> b9c449e (Chosen One)
   const cleanType = mediaType === "tv" ? "tv" : "movie";
   const response = await fetch(
     `${BASE_URL}/${cleanType}/${id}?api_key=${API_KEY}&append_to_response=videos,credits,watch/providers`
   );
   const data = await response.json();
 
-<<<<<<< HEAD
   // Fallback: if 'movie' returned 404, retry as 'tv' (and vice versa)
-=======
->>>>>>> b9c449e (Chosen One)
   if (data.success === false) {
     const altType = cleanType === "tv" ? "movie" : "tv";
     const altRes = await fetch(
@@ -791,24 +697,6 @@ export const getSeasonEpisodes = async (tvId, seasonNumber = 1) => {
 };
 
 export const searchTrailerOnYouTube = async (title, year, mediaType = "movie") => {
-<<<<<<< HEAD
-  try {
-    const typeHint = mediaType === "tv" ? "series official trailer" : "official trailer";
-    const q = encodeURIComponent(`${title} ${year || ""} ${typeHint}`.trim());
-    const searchRes = await fetch(
-      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=3&q=${q}&key=${YOUTUBE_API_KEY}`
-    );
-    const searchData = await searchRes.json();
-    const first = searchData.items?.[0];
-    return first?.id?.videoId || null;
-  } catch {
-    return null;
-  }
-};
-
-export const searchPublicDomainMp4 = async (title, year) => {
-=======
->>>>>>> b9c449e (Chosen One)
   try {
     const typeHint = mediaType === "tv" ? "series official trailer" : "official trailer";
     const q = encodeURIComponent(`${title} ${year || ""} ${typeHint}`.trim());
