@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "../css/NavBar.css";
 
+
 function NavBar() {
   const { user, logout } = useAuth();
 
