@@ -417,8 +417,8 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
 };
 
 /**
- * Fetches Free & Ad-Supported movies across Indian, Hollywood, Asian, and European regions
- * (with real TMDB posters + verified YouTube full movies).
+- Fetches Free & Ad-Supported movies across Indian, Hollywood, Asian, and European regions
+- (with real TMDB posters + verified YouTube full movies).
  */
 export const getGuaranteedFreeMovies = async () => {
   const [indianFree, hollywoodFree, asianFree, europeanFree, ytFree] =

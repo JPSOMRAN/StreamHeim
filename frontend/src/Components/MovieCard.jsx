@@ -6,6 +6,7 @@ import {
 } from "../context/MovieContext";
 import { detectMediaType } from "../services/api";
 
+
 function MovieCard({ movie, onSelect }) {
   const { isFavourite, addToFavourites, removeFromFavourites, getTitleRating } =
     useMovieContext();

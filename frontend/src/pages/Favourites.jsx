@@ -9,7 +9,6 @@ function Favourites() {
   const navigate = useNavigate();
   const { favourites, watchHistory } = useMovieContext();
   const [tab, setTab] = useState("watchlist");
-
   const activeList = tab === "watchlist" ? favourites : watchHistory;
 
   return (
