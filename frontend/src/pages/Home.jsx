@@ -1,22 +1,21 @@
 import MovieCard from "../Components/MovieCard";
 import { useState, useEffect } from "react";
-<<<<<<< HEAD
+
 import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
-=======
+
 import { useNavigate } from "react-router-dom";
 import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
 import { useMovieContext } from "../context/MovieContext";
->>>>>>> b9c449e (Chosen One)
+
 import "../css/Home.css";
 
 const CATEGORIES = [
   { id: "all", label: "All" },
   { id: "free_movies", label: "Free Movies" },
   { id: "indian", label: "Indian" },
-<<<<<<< HEAD
+
   { id: "free", label: "Free & Ad-Supported" },
-=======
->>>>>>> b9c449e (Chosen One)
+
   { id: "hollywood", label: "Hollywood" },
   { id: "asian", label: "Asian" },
   { id: "european", label: "European" },
@@ -208,7 +207,7 @@ function Home() {
             return (
               <MovieCard
                 movie={{ ...item, media_type: resolvedType }}
-<<<<<<< HEAD
+
                 key={`${resolvedType}-${item.id}`}
                 onSelect={(id) =>
                   setSelectedItem({
@@ -216,19 +215,17 @@ function Home() {
                     mediaType: resolvedType,
                   })
                 }
-=======
+
                 key={`${resolvedType}-${item.id}-${item.youtube_video_id || ""}`}
                 onSelect={() => openDetailPage(item, resolvedType)}
->>>>>>> b9c449e (Chosen One)
+
               />
             );
           })}
         </div>
       )}
     </div>
-  
-
- );
+  );
 }
 
 export default Home;
