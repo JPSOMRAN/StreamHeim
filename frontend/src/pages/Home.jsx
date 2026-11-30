@@ -1,21 +1,14 @@
 import MovieCard from "../Components/MovieCard";
 import { useState, useEffect } from "react";
-
-import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
-
 import { useNavigate } from "react-router-dom";
 import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
 import { useMovieContext } from "../context/MovieContext";
-
 import "../css/Home.css";
 
 const CATEGORIES = [
   { id: "all", label: "All" },
   { id: "free_movies", label: "Free Movies" },
   { id: "indian", label: "Indian" },
-
-  { id: "free", label: "Free & Ad-Supported" },
-
   { id: "hollywood", label: "Hollywood" },
   { id: "asian", label: "Asian" },
   { id: "european", label: "European" },
@@ -207,18 +200,8 @@ function Home() {
             return (
               <MovieCard
                 movie={{ ...item, media_type: resolvedType }}
-
-                key={`${resolvedType}-${item.id}`}
-                onSelect={(id) =>
-                  setSelectedItem({
-                    id,
-                    mediaType: resolvedType,
-                  })
-                }
-
                 key={`${resolvedType}-${item.id}-${item.youtube_video_id || ""}`}
                 onSelect={() => openDetailPage(item, resolvedType)}
-
               />
             );
           })}
