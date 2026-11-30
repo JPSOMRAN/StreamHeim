@@ -3,6 +3,7 @@ const BASE_URL = "https://api.themoviedb.org/3";
 const YOUTUBE_API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
 const VERIFIED_CHANNEL_QUERIES = {
+  
   yt_all: [
     "Shemaroo full movie",
     "Rajshri full movie",

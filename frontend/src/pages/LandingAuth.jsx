@@ -14,6 +14,7 @@ function LandingAuth() {
   const [error, setError] = useState("");
 
   const handleGetStarted = (e) => {
+    
     e.preventDefault();
     if (!email.trim() || !email.includes("@")) {
       setError("Please enter a valid email address.");

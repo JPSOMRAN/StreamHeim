@@ -814,6 +814,7 @@ function TitleDetail() {
         </section>
       )}
     </div>
+    
   );
 }
 
