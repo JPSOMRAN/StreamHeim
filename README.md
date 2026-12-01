@@ -7,7 +7,7 @@
 [![YouTube API](https://img.shields.io/badge/YouTube-Data_API_v3-FF0000?logo=youtube&logoColor=white)](https://developers.google.com/youtube/v3)
 [![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)](https://streamheim.vercel.app)
 
-![StreamHeim Home](assets/home.jpg)
+![StreamHeim Home](home.jpg)
 
 > **Discover, search, and stream movies & web series.**  
 > A responsive OTT discovery platform powered by TMDB v3 metadata and YouTube Data API playback.
@@ -41,21 +41,21 @@ Users can sign in or bypass authentication with one click to browse trending and
 ### 🏠 Landing & Home Feed
 | Landing / Auth (`login.jpg`) | Home Catalog (`home.jpg`) |
 | :---: | :---: |
-| ![Landing & Auth](assets/login.jpg) | ![Home Catalog](assets/home.jpg) |
+| ![Landing & Auth](login.jpg) | ![Home Catalog](home.jpg) |
 
 ### 🕐 Watch History & Watchlist
 | Watch History (`history.jpg`) | Watchlist & Favourites (`fav.jpg`) |
 | :---: | :---: |
-| ![Watch History](assets/history.jpg) | ![Watchlist & Favourites](assets/fav.jpg) |
+| ![Watch History](history.jpg) | ![Watchlist & Favourites](fav.jpg) |
 
 ### 🎥 Movie Player, Scenes & Details
 | Full Movie Player (`moviepage.jpg`) | Trailer & Scene Player (`moviescene.jpg`) |
 | :---: | :---: |
-| ![Full Movie Player](assets/moviepage.jpg) | ![Trailer & Scene Player](assets/moviescene.jpg) |
+| ![Full Movie Player](moviepage.jpg) | ![Trailer & Scene Player](moviescene.jpg) |
 
 | Metadata, Cast & Related Titles (`moviedetails.jpg`) |
 | :---: |
-| ![Movie Details](assets/moviedetails.jpg) |
+| ![Movie Details](moviedetails.jpg) |
 
 ---
 
@@ -102,14 +102,6 @@ Users can sign in or bypass authentication with one click to browse trending and
 
 ```text
 StreamHeim/
-├── assets/                          # README screenshots
-│   ├── fav.jpg
-│   ├── history.jpg
-│   ├── home.jpg
-│   ├── login.jpg
-│   ├── moviedetails.jpg
-│   ├── moviepage.jpg
-│   └── moviescene.jpg
 ├── frontend/                        # React + Vite Application
 │   ├── src/
 │   │   ├── context/
@@ -125,4 +117,11 @@ StreamHeim/
 │   ├── package.json
 │   ├── vercel.json                  # SPA routing rewrites for Vercel
 │   └── vite.config.js
+├── fav.jpg
+├── history.jpg
+├── home.jpg
+├── login.jpg
+├── moviedetails.jpg
+├── moviepage.jpg
+├── moviescene.jpg
 └── README.md
