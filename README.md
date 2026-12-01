@@ -125,3 +125,23 @@ StreamHeim/
 ├── moviepage.jpg
 ├── moviescene.jpg
 └── README.md
+
+## 🏗️ Architecture & Data Flow
+
+```text
+┌───────────────────┐      ┌──────────────────────────┐
+│   React UI (Vite) │◄────►│ AuthContext & Watchlist  │
+│  (Tailwind CSS)   │      │     (localStorage)       │
+└─────────┬─────────┘      └──────────────────────────┘
+          │
+          ▼
+┌───────────────────┐      ┌──────────────────────────┐
+│  services/api.js  │─────►│   TMDB v3 REST API       │
+│ (Debounced Fetch) │      │ (Metadata, Cast, Search) │
+└─────────┬─────────┘      └──────────────────────────┘
+          │
+          ▼
+┌───────────────────┐
+│ YouTube Data API  │
+│ (Trailers/Movies) │
+└───────────────────┘
