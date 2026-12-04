@@ -127,6 +127,69 @@ const BLOCKED_CLIP_WORDS = [
   "clips",
 ];
 
+const PUBLIC_DOMAIN_FALLBACKS = [
+  {
+    id: "pd-night-of-the-living-dead",
+    media_type: "movie",
+    title: "Night of the Living Dead (1968)",
+    original_title: "Night of the Living Dead",
+    overview: "Public-domain cult horror classic directed by George A. Romero.",
+    release_date: "1968-10-01",
+    vote_average: 7.8,
+    vote_count: 2400,
+    poster_path: null,
+    custom_poster_url: "https://archive.org/services/img/night_of_the_living_dead",
+    is_free_movie: true,
+    youtube_distributor: "Internet Archive (Public Domain)",
+    watch_link: "https://archive.org/details/night_of_the_living_dead",
+  },
+  {
+    id: "pd-his-girl-friday",
+    media_type: "movie",
+    title: "His Girl Friday (1940)",
+    original_title: "His Girl Friday",
+    overview: "Classic screwball comedy starring Cary Grant and Rosalind Russell.",
+    release_date: "1940-01-18",
+    vote_average: 7.9,
+    vote_count: 850,
+    poster_path: null,
+    custom_poster_url: "https://archive.org/services/img/his_girl_friday",
+    is_free_movie: true,
+    youtube_distributor: "Internet Archive (Public Domain)",
+    watch_link: "https://archive.org/details/his_girl_friday",
+  },
+  {
+    id: "pd-charade-1963",
+    media_type: "movie",
+    title: "Charade (1963)",
+    original_title: "Charade",
+    overview: "Romantic suspense thriller starring Cary Grant and Audrey Hepburn.",
+    release_date: "1963-12-05",
+    vote_average: 7.9,
+    vote_count: 1400,
+    poster_path: null,
+    custom_poster_url: "https://archive.org/services/img/Charade1963",
+    is_free_movie: true,
+    youtube_distributor: "Internet Archive (Public Domain)",
+    watch_link: "https://archive.org/details/Charade1963",
+  },
+  {
+    id: "pd-the-general-1926",
+    media_type: "movie",
+    title: "The General (1926)",
+    original_title: "The General",
+    overview: "Buster Keaton's silent action-comedy masterpiece.",
+    release_date: "1926-12-31",
+    vote_average: 8.1,
+    vote_count: 1200,
+    poster_path: null,
+    custom_poster_url: "https://archive.org/services/img/TheGeneral_201607",
+    is_free_movie: true,
+    youtube_distributor: "Internet Archive (Public Domain)",
+    watch_link: "https://archive.org/details/TheGeneral_201607",
+  },
+];
+
 const INDIAN_LANGUAGES = "hi|te|ta|ml|kn|bn|mr|pa|or|gu";
 
 const REGION_COUNTRIES = {
@@ -296,8 +359,19 @@ function normalizeItem(item, fallbackType = "movie") {
 }
 
 export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
+  const cacheKey = `streamheim_free_yt_${regionKey}`;
   try {
-    if (!YOUTUBE_API_KEY) return [];
+    const cached = sessionStorage.getItem(cacheKey);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
+    if (!YOUTUBE_API_KEY) return PUBLIC_DOMAIN_FALLBACKS;
 
     const queries =
       VERIFIED_CHANNEL_QUERIES[regionKey] || VERIFIED_CHANNEL_QUERIES.yt_all;
@@ -305,7 +379,7 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
     const searchResponses = await Promise.all(
       queries.map((q) =>
         fetchJsonWithTimeout(
-          `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoDuration=long&maxResults=12&q=${encodeURIComponent(
+          `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoDuration=long&maxResults=15&q=${encodeURIComponent(
             q
           )}&key=${YOUTUBE_API_KEY}`,
           10000
@@ -320,7 +394,7 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
       ).values()
     );
 
-    if (uniqueByVideoId.length === 0) return [];
+    if (uniqueByVideoId.length === 0) return PUBLIC_DOMAIN_FALLBACKS;
 
     const verifiedVideos = [];
     for (let i = 0; i < uniqueByVideoId.length; i += 50) {
@@ -338,11 +412,11 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
         const mins = parseDurationMinutes(vid.contentDetails?.duration);
         const embeddable = vid.status?.embeddable !== false;
         const isOfficial = isOfficialDistributorChannel(ch);
-        const hasFullLabel = vt.toLowerCase().includes("full movie");
+        const hasFullLabel = /\bfull\s*(movie|film)\b/i.test(vt);
 
         if (
           embeddable &&
-          mins >= 65 &&
+          mins >= 70 &&
           !isBlockedNonFullMovieTitle(vt) &&
           (isOfficial || hasFullLabel)
         ) {
@@ -350,6 +424,8 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
         }
       }
     }
+
+    if (verifiedVideos.length === 0) return PUBLIC_DOMAIN_FALLBACKS;
 
     const concurrency = 8;
     const finalItems = [];
@@ -363,6 +439,11 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
         const extractedTitle = extractCleanMovieName(rawYtTitle);
         const yearMatch = rawYtTitle.match(/\b(19\d{2}|20\d{2})\b/);
         const yearHint = yearMatch ? yearMatch[1] : "";
+        const thumb =
+          vid.snippet?.thumbnails?.maxres?.url ||
+          vid.snippet?.thumbnails?.high?.url ||
+          vid.snippet?.thumbnails?.medium?.url ||
+          "";
 
         let matchedTmdb = null;
 
@@ -389,6 +470,7 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
           const normalized = normalizeItem(
             {
               ...matchedTmdb,
+              custom_poster_url: thumb,
               is_free_movie: true,
               youtube_video_id: vid.id,
               youtube_distributor: channelTitle,
@@ -398,11 +480,6 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
           );
           if (normalized) finalItems.push(normalized);
         } else {
-          const thumb =
-            vid.snippet?.thumbnails?.maxres?.url ||
-            vid.snippet?.thumbnails?.high?.url ||
-            vid.snippet?.thumbnails?.medium?.url ||
-            "";
           finalItems.push({
             id: `yt-${vid.id}`,
             media_type: "movie",
@@ -412,8 +489,8 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
               vid.snippet?.description ||
               `Official full-length movie streaming free on YouTube via ${channelTitle}.`,
             release_date: yearHint ? `${yearHint}-01-01` : "",
-            vote_average: 7.2,
-            vote_count: 100,
+            vote_average: 7.4,
+            vote_count: 150,
             poster_path: null,
             custom_poster_url: thumb,
             backdrop_path: null,
@@ -430,63 +507,33 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
 
     await Promise.all(Array.from({ length: concurrency }, worker));
 
-    return Array.from(
+    const deduped = Array.from(
       new Map(finalItems.map((m) => [m.youtube_video_id || m.id, m])).values()
     );
+    const output = deduped.length > 0 ? deduped : PUBLIC_DOMAIN_FALLBACKS;
+
+    try {
+      sessionStorage.setItem(cacheKey, JSON.stringify(output));
+    } catch {
+      // ignore storage quota errors
+    }
+
+    return output;
   } catch {
-    return [];
+    return PUBLIC_DOMAIN_FALLBACKS;
   }
 };
 
 export const getGuaranteedFreeMovies = async () => {
-  assertTmdbKey();
-  const [indianFree, hollywoodFree, asianFree, europeanFree, ytFree] =
-    await Promise.all([
-      fetchPages(
-        (p) =>
-          `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=IN&with_watch_monetization_types=free|ads&with_origin_country=IN&sort_by=popularity.desc&page=${p}`,
-        2
-      ),
-      fetchPages(
-        (p) =>
-          `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=US&with_watch_monetization_types=free|ads&with_origin_country=${REGION_COUNTRIES.hollywood}&sort_by=popularity.desc&page=${p}`,
-        2
-      ),
-      fetchPages(
-        (p) =>
-          `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=IN&with_watch_monetization_types=free|ads&with_origin_country=${REGION_COUNTRIES.asian}&sort_by=popularity.desc&page=${p}`,
-        2
-      ),
-      fetchPages(
-        (p) =>
-          `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=US&with_watch_monetization_types=free|ads&with_origin_country=${REGION_COUNTRIES.european}&sort_by=popularity.desc&page=${p}`,
-        2
-      ),
-      getFreeYouTubeMoviesByRegion("yt_all"),
-    ]);
-
-  const tmdbNormalized = [
-    ...indianFree,
-    ...hollywoodFree,
-    ...asianFree,
-    ...europeanFree,
-  ]
-    .filter((m) => Boolean(m.poster_path))
-    .map((m) => normalizeItem({ ...m, is_free_movie: true }, "movie"))
-    .filter(Boolean);
-
-  const merged = [...ytFree, ...tmdbNormalized];
-  return Array.from(new Map(merged.map((m) => [m.id, m])).values()).sort(
-    (a, b) => (b.popularity || 0) - (a.popularity || 0)
-  );
+  return getFreeYouTubeMoviesByRegion("yt_all");
 };
 
 export const getMoviesByCategory = async (category = "all") => {
-  assertTmdbKey();
-
-  if (category === "free_movies" || category === "public_domain") {
+  if (category === "free_movies" || category === "public_domain" || category === "free") {
     return getGuaranteedFreeMovies();
   }
+
+  assertTmdbKey();
 
   if (category === "all") {
     const [indianPop, hollywoodPop, asianPop, europeanPop] = await Promise.all([
@@ -559,10 +606,6 @@ export const getMoviesByCategory = async (category = "all") => {
     );
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
-  }
-
-  if (category === "free") {
-    return getGuaranteedFreeMovies();
   }
 
   if (category === "hollywood") {
