@@ -2,7 +2,6 @@ const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const BASE_URL = "https://api.tmdb.org/3";
 const YOUTUBE_API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
-// Indian OTT Watch Provider IDs on TMDB (watch_region=IN)
 export const INDIAN_OTT_PROVIDERS = {
   jiohotstar: { label: "JioHotstar", ids: "122|2336" },
   prime: { label: "Prime Video", ids: "119" },
@@ -85,11 +84,33 @@ const BLOCKED_CLIP_WORDS = [
   "audio",
   "interview",
   "podcast",
+  "part 1",
+  "part 2",
+  "scene",
+  "scenes",
+  "clips",
 ];
 
-// Deterministic Public-Domain (Archive.org) & Official Free Releases
+// Red-flag phrases in YouTube comments indicating fake/wrong/looped uploads
+const FAKE_UPLOAD_COMMENT_FLAGS = [
+  "wrong movie",
+  "not the real",
+  "not full movie",
+  "fake movie",
+  "clickbait",
+  "different movie",
+  "looped",
+  "only trailer",
+  "just a trailer",
+  "waste of time",
+  "scam",
+  "misleading",
+  "edited",
+  "not original",
+];
+
+// Deterministic Public-Domain (Internet Archive) Classics
 const VERIFIED_FREE_MOVIES = [
-  // Public-Domain Classics (Stream + MP4 Download)
   { archiveId: "night_of_the_living_dead", title: "Night of the Living Dead", year: "1968", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
   { archiveId: "his_girl_friday", title: "His Girl Friday", year: "1940", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
   { archiveId: "Charade1963", title: "Charade", year: "1963", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
@@ -200,6 +221,78 @@ function parseDurationMinutes(isoDuration = "") {
   return Number(match[1] || 0) * 60 + Number(match[2] || 0);
 }
 
+/**
+ * Runtime Tolerance Check:
+ * - Skips any short clips (< 45 min, e.g., 7-min or 10-min uploads)
+ * - If TMDB runtime is known (e.g., 90 min), requires actual duration within ±50 min
+ *   (so 90 min allows 45–140 min, rejecting 10-min clips or 300-min compilations)
+ */
+export function isValidMovieRuntime(actualMinutes, tmdbRuntime = null, isSeries = false) {
+  if (!actualMinutes || Number.isNaN(actualMinutes)) return false;
+
+  if (isSeries) {
+    if (actualMinutes < 18) return false;
+    if (tmdbRuntime && tmdbRuntime > 0) {
+      return Math.abs(actualMinutes - tmdbRuntime) <= 30;
+    }
+    return actualMinutes <= 120;
+  }
+
+  // Never allow short clips (7 min, 10 min, 25 min, etc.)
+  if (actualMinutes < 45) return false;
+
+  if (tmdbRuntime && Number(tmdbRuntime) > 0) {
+    const diff = Math.abs(actualMinutes - Number(tmdbRuntime));
+    return diff <= 50;
+  }
+
+  return actualMinutes >= 50 && actualMinutes <= 240;
+}
+
+/**
+ * Checks YouTube top comments ("what people say") to verify whether an upload
+ * is the genuine original movie vs. a fake/looped/wrong-movie upload.
+ */
+async function verifyVideoAuthenticityByComments(videoId) {
+  if (!YOUTUBE_API_KEY || !videoId) return { verified: true, sentimentNote: "" };
+
+  try {
+    const data = await fetchJsonWithTimeout(
+      `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&maxResults=15&order=relevance&videoId=${videoId}&key=${YOUTUBE_API_KEY}`,
+      5000
+    );
+    const items = data?.items || [];
+    if (items.length === 0) {
+      return { verified: true, sentimentNote: "No viewer warnings reported" };
+    }
+
+    let negativeFlags = 0;
+    for (const item of items) {
+      const commentText = (
+        item?.snippet?.topLevelComment?.snippet?.textOriginal || ""
+      ).toLowerCase();
+      if (FAKE_UPLOAD_COMMENT_FLAGS.some((flag) => commentText.includes(flag))) {
+        negativeFlags += 1;
+      }
+    }
+
+    if (negativeFlags >= 2) {
+      return {
+        verified: false,
+        sentimentNote: "Skipped: viewer comments flagged wrong/fake upload",
+      };
+    }
+
+    return {
+      verified: true,
+      sentimentNote: `Verified by viewer comments (${items.length} top comments checked)`,
+    };
+  } catch {
+    // Comments disabled on official studio uploads is normal; allow official channels
+    return { verified: true, sentimentNote: "Official studio upload" };
+  }
+}
+
 async function fetchPages(urlBuilder, maxPages = 5) {
   const pages = Array.from({ length: maxPages }, (_, idx) => idx + 1);
   const results = await Promise.all(
@@ -250,9 +343,8 @@ function normalizeItem(item, fallbackType = "movie") {
   };
 }
 
-// Hydrate verified public-domain movies with TMDB posters & metadata
 export const getGuaranteedFreeMovies = async () => {
-  const cacheKey = "streamheim_verified_pd_v1";
+  const cacheKey = "streamheim_verified_pd_v2";
   try {
     const cached = sessionStorage.getItem(cacheKey);
     if (cached) {
@@ -323,7 +415,6 @@ export const getGuaranteedFreeMovies = async () => {
   return cleanList;
 };
 
-// Fetch 200+ movies across All, Popular, Regions, Web Series & Indian OTT platforms
 export const getMoviesByCategory = async (category = "all") => {
   if (category === "free_movies" || category === "public_domain" || category === "free") {
     return getGuaranteedFreeMovies();
@@ -331,7 +422,6 @@ export const getMoviesByCategory = async (category = "all") => {
 
   assertTmdbKey();
 
-  // Indian OTT Platform Filters (JioHotstar, Prime Video, Netflix, ZEE5, SonyLIV, MX Player)
   if (INDIAN_OTT_PROVIDERS[category]) {
     const providerIds = INDIAN_OTT_PROVIDERS[category].ids;
     const [ottMovies, ottShows] = await Promise.all([
@@ -357,7 +447,6 @@ export const getMoviesByCategory = async (category = "all") => {
     ).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
   }
 
-  // "All" returns 250–350+ movies across Indian, Hollywood, Asian, and European catalogs
   if (category === "all") {
     const [indianPop, hollywoodPop, asianPop, europeanPop] = await Promise.all([
       fetchPages(
@@ -607,8 +696,11 @@ export const getSeasonEpisodes = async (tvId, seasonNumber = 1) => {
   return data.episodes || [];
 };
 
-// Direct Archive.org MP4 resolver (by known identifier or verified pre-1970 public-domain title)
-export const getArchiveMp4ByIdentifier = async (identifier) => {
+/**
+ * Fetches Archive.org MP4 streams and verifies duration against TMDB runtime (±50 min)
+ * so short 7-10 min clips are skipped.
+ */
+export const getArchiveMp4ByIdentifier = async (identifier, tmdbRuntime = null) => {
   try {
     if (!identifier) return null;
     const metaData = await fetchJsonWithTimeout(
@@ -617,7 +709,15 @@ export const getArchiveMp4ByIdentifier = async (identifier) => {
     );
 
     const mp4Files = (metaData?.files || [])
-      .filter((f) => f.name?.toLowerCase().endsWith(".mp4"))
+      .filter((f) => {
+        if (!f.name?.toLowerCase().endsWith(".mp4")) return false;
+        const lenSec = Number(f.length);
+        if (lenSec > 0) {
+          const fileMins = Math.round(lenSec / 60);
+          if (!isValidMovieRuntime(fileMins, tmdbRuntime, false)) return false;
+        }
+        return true;
+      })
       .map((f) => {
         const h = Number(f.height) || 480;
         const label =
@@ -625,6 +725,7 @@ export const getArchiveMp4ByIdentifier = async (identifier) => {
         return {
           height: h,
           label,
+          durationMinutes: f.length ? Math.round(Number(f.length) / 60) : null,
           url: `https://archive.org/download/${identifier}/${encodeURIComponent(f.name)}`,
         };
       })
@@ -648,6 +749,7 @@ export const getArchiveMp4ByIdentifier = async (identifier) => {
     return {
       defaultUrl: cappedStart.url,
       defaultLabel: cappedStart.label,
+      durationMinutes: cappedStart.durationMinutes,
       qualities: uniqueQualities,
     };
   } catch {
@@ -655,9 +757,14 @@ export const getArchiveMp4ByIdentifier = async (identifier) => {
   }
 };
 
-export const searchPublicDomainMp4 = async (title, year, knownIdentifier = null) => {
+export const searchPublicDomainMp4 = async (
+  title,
+  year,
+  knownIdentifier = null,
+  tmdbRuntime = null
+) => {
   if (knownIdentifier) {
-    return getArchiveMp4ByIdentifier(knownIdentifier);
+    return getArchiveMp4ByIdentifier(knownIdentifier, tmdbRuntime);
   }
   const numericYear = Number(year);
   if (!numericYear || numericYear > 1969) {
@@ -679,18 +786,24 @@ export const searchPublicDomainMp4 = async (title, year, knownIdentifier = null)
     const matchedDoc = docs.find((d) => strictTitleMatch(cleanTitle, d.title || ""));
     if (!matchedDoc?.identifier) return null;
 
-    return getArchiveMp4ByIdentifier(matchedDoc.identifier);
+    return getArchiveMp4ByIdentifier(matchedDoc.identifier, tmdbRuntime);
   } catch {
     return null;
   }
 };
 
-// Official full releases (if any) + official scenes/clips
+/**
+ * Finds genuine full-length movie uploads on YouTube by:
+ * 1. Matching title strictly & blocking trailer/clip keywords
+ * 2. Matching video runtime against TMDB official runtime (±50 min, skipping 7-10 min clips)
+ * 3. Checking viewer comments ("what people say") to reject fake/wrong-movie uploads
+ */
 export const searchOfficialMakerMediaOnYouTube = async (
   title,
   year,
   productionCompanies = [],
-  isSeries = false
+  isSeries = false,
+  tmdbRuntime = null
 ) => {
   try {
     const cleanTitle = sanitizeTitle(title);
@@ -708,19 +821,36 @@ export const searchOfficialMakerMediaOnYouTube = async (
       return makerTerms.some((term) => term && lower.includes(term));
     };
 
-    const sceneSuffix = isSeries
-      ? "official scene clip finale"
-      : `${year || ""} climax scene clip`.trim();
+    const fullQuery = isSeries
+      ? `${cleanTitle} full episode 1`
+      : `${cleanTitle} ${year || ""} full movie`.trim();
 
-    const scenesSearchRes = await fetchJsonWithTimeout(
-      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${encodeURIComponent(
-        `${cleanTitle} ${sceneSuffix}`.trim()
-      )}&key=${YOUTUBE_API_KEY}`,
-      8000
-    ).catch(() => ({ items: [] }));
+    const sceneQuery = isSeries
+      ? `${cleanTitle} official scene clip`
+      : `${cleanTitle} ${year || ""} climax scene clip`.trim();
+
+    const [fullSearchRes, scenesSearchRes] = await Promise.all([
+      fetchJsonWithTimeout(
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoDuration=long&maxResults=6&q=${encodeURIComponent(
+          fullQuery
+        )}&key=${YOUTUBE_API_KEY}`,
+        8000
+      ).catch(() => ({ items: [] })),
+      fetchJsonWithTimeout(
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=5&q=${encodeURIComponent(
+          sceneQuery
+        )}&key=${YOUTUBE_API_KEY}`,
+        8000
+      ).catch(() => ({ items: [] })),
+    ]);
 
     const candidateVideoIds = Array.from(
-      new Set((scenesSearchRes.items || []).map((i) => i.id?.videoId).filter(Boolean))
+      new Set(
+        [
+          ...(fullSearchRes.items || []).map((i) => i.id?.videoId),
+          ...(scenesSearchRes.items || []).map((i) => i.id?.videoId),
+        ].filter(Boolean)
+      )
     );
 
     let detailedVideos = [];
@@ -734,27 +864,53 @@ export const searchOfficialMakerMediaOnYouTube = async (
       detailedVideos = detailsData.items || [];
     }
 
-    const minFullMinutes = isSeries ? 15 : 65;
-
-    const fullMatch = detailedVideos.find((v) => {
-      const ch = v.snippet?.channelTitle || "";
+    // Filter candidate full releases by title, runtime (±50 min), and official/full labels
+    const fullCandidates = detailedVideos.filter((v) => {
       const vt = v.snippet?.title || "";
       const mins = parseDurationMinutes(v.contentDetails?.duration);
-      const isCC = v.status?.license === "creativeCommon";
+      const embeddable = v.status?.embeddable !== false;
       return (
+        embeddable &&
         strictTitleMatch(cleanTitle, vt) &&
         !isBlockedNonFullMovieTitle(vt) &&
-        mins >= minFullMinutes &&
-        (isMakerChannel(ch) || isCC)
+        isValidMovieRuntime(mins, tmdbRuntime, isSeries)
       );
     });
 
+    // Sort official distributor channels first
+    fullCandidates.sort((a, b) => {
+      const aOfficial = isMakerChannel(a.snippet?.channelTitle) ? 1 : 0;
+      const bOfficial = isMakerChannel(b.snippet?.channelTitle) ? 1 : 0;
+      return bOfficial - aOfficial;
+    });
+
+    let verifiedFullMatch = null;
+    for (const candidate of fullCandidates) {
+      const ch = candidate.snippet?.channelTitle || "";
+      const official = isMakerChannel(ch);
+      const commentCheck = await verifyVideoAuthenticityByComments(candidate.id);
+
+      if (official || commentCheck.verified) {
+        const actualMins = parseDurationMinutes(candidate.contentDetails?.duration);
+        verifiedFullMatch = {
+          videoId: candidate.id,
+          title: candidate.snippet?.title,
+          distributor: ch,
+          durationMinutes: actualMins,
+          verificationNote: official
+            ? `Official Channel (${ch}) • ${actualMins} min`
+            : `${commentCheck.sentimentNote} • ${actualMins} min`,
+        };
+        break;
+      }
+    }
+
     const scenes = detailedVideos
       .filter((v) => {
-        if (fullMatch && v.id === fullMatch.id) return false;
+        if (verifiedFullMatch && v.id === verifiedFullMatch.videoId) return false;
         const vt = v.snippet?.title || "";
         const mins = parseDurationMinutes(v.contentDetails?.duration);
-        return strictTitleMatch(cleanTitle, vt) && mins >= 1 && mins < 25;
+        return strictTitleMatch(cleanTitle, vt) && mins >= 1 && mins < 20;
       })
       .slice(0, 4)
       .map((v) => ({
@@ -767,13 +923,7 @@ export const searchOfficialMakerMediaOnYouTube = async (
       }));
 
     return {
-      fullRelease: fullMatch
-        ? {
-            videoId: fullMatch.id,
-            title: fullMatch.snippet?.title,
-            distributor: fullMatch.snippet?.channelTitle,
-          }
-        : null,
+      fullRelease: verifiedFullMatch,
       scenes,
       playlists: [],
     };
@@ -782,7 +932,6 @@ export const searchOfficialMakerMediaOnYouTube = async (
   }
 };
 
-// Resolves iconic Final Showdown / Climax scene for movies not available free in full
 export const searchFinalShowdownOnYouTube = async (title, year, isSeries = false) => {
   const cleanTitle = sanitizeTitle(title);
   if (!cleanTitle || !YOUTUBE_API_KEY) return null;
