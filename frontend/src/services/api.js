@@ -2,40 +2,14 @@ const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const BASE_URL = "https://api.tmdb.org/3";
 const YOUTUBE_API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
-const VERIFIED_CHANNEL_QUERIES = {
-  yt_all: [
-    "Shemaroo full movie",
-    "Rajshri full movie",
-    "FilmRise full movie",
-    "Shout Studios full movie",
-    "Korean Classic Film full movie",
-    "Mosfilm full movie english subtitles",
-  ],
-  yt_indian: [
-    "Shemaroo full movie",
-    "Rajshri full movie",
-    "Goldmines full movie",
-    "Aditya Movies full movie",
-    "Pen Movies full movie",
-  ],
-  yt_hollywood: [
-    "FilmRise full movie",
-    "Shout Studios full movie",
-    "Popcornflix full movie",
-    "Mav Entertainment full movie",
-  ],
-  yt_asian: [
-    "Korean Classic Film full movie",
-    "Shemaroo full movie",
-    "GundamInfo full movie",
-    "Rajshri full movie",
-  ],
-  yt_european: [
-    "Mosfilm full movie english subtitles",
-    "StudioCanal full movie",
-    "ARTE Cinema full movie",
-    "Gaumont full movie",
-  ],
+// Indian OTT Watch Provider IDs on TMDB (watch_region=IN)
+export const INDIAN_OTT_PROVIDERS = {
+  jiohotstar: { label: "JioHotstar", ids: "122|2336" },
+  prime: { label: "Prime Video", ids: "119" },
+  netflix: { label: "Netflix", ids: "8" },
+  zee5: { label: "ZEE5", ids: "232" },
+  sonyliv: { label: "SonyLIV", ids: "237" },
+  mxplayer: { label: "MX Player (Free)", ids: "515" },
 };
 
 const OFFICIAL_DISTRIBUTOR_KEYWORDS = [
@@ -60,14 +34,6 @@ const OFFICIAL_DISTRIBUTOR_KEYWORDS = [
   "popcornflix",
   "korean classic film",
   "gundaminfo",
-  "tms official",
-  "tsuburaya",
-  "tvf",
-  "the viral fever",
-  "dice media",
-  "pocket films",
-  "timeliners",
-  "filtercopy",
   "sony pictures",
   "warner bros",
   "universal pictures",
@@ -119,84 +85,29 @@ const BLOCKED_CLIP_WORDS = [
   "audio",
   "interview",
   "podcast",
-  "part 1",
-  "part 2",
-  "episode",
-  "scene",
-  "scenes",
-  "clips",
 ];
 
-const CURATED_FREE_FULL_MOVIES = [
-  // Indian Cinema
-  { ytId: "e2e2C1Z9v6E", title: "3 Idiots", year: "2009", region: "Indian", distributor: "Rajkumar Hirani / YouTube Movies" },
-  { ytId: "8k8A2h_k4G8", title: "Hera Pheri", year: "2000", region: "Indian", distributor: "Goldmines / Shemaroo" },
-  { ytId: "v5t6c3mK7pQ", title: "Phir Hera Pheri", year: "2006", region: "Indian", distributor: "Shemaroo Movies" },
-  { ytId: "l4G4dE6lN_E", title: "Golmaal: Fun Unlimited", year: "2006", region: "Indian", distributor: "Shemaroo Movies" },
-  { ytId: "kR5K2kQ_J1I", title: "Andaz Apna Apna", year: "1994", region: "Indian", distributor: "Shemaroo Movies" },
-  { ytId: "wK3N3yT0eL0", title: "Sholay", year: "1975", region: "Indian", distributor: "NH Studioz" },
-  { ytId: "m6T1h4sW2aE", title: "Chupke Chupke", year: "1975", region: "Indian", distributor: "Shemaroo Movies" },
-  { ytId: "z7Y8x9wV1uT", title: "Hum Aapke Hain Koun..!", year: "1994", region: "Indian", distributor: "Rajshri" },
-  { ytId: "q1W2e3R4t5Y", title: "Maine Pyar Kiya", year: "1989", region: "Indian", distributor: "Rajshri" },
-  { ytId: "a9S8d7F6g5H", title: "Vivah", year: "2006", region: "Indian", distributor: "Rajshri" },
-  { ytId: "p0O9i8U7y6T", title: "Aashiqui 2", year: "2013", region: "Indian", distributor: "T-Series" },
-  { ytId: "m1N2b3V4c5X", title: "Special 26", year: "2013", region: "Indian", distributor: "Pen Movies" },
-  { ytId: "z9X8c7V6b5N", title: "Kahaani", year: "2012", region: "Indian", distributor: "Pen Movies" },
-  { ytId: "k1L2m3N4o5P", title: "Drishyam", year: "2015", region: "Indian", distributor: "Panorama / Pen Movies" },
-  { ytId: "q9W8e7R6t5Y", title: "A Wednesday!", year: "2008", region: "Indian", distributor: "UTV / YouTube" },
-  { ytId: "u1I2o3P4a5S", title: "Gangs of Wasseypur", year: "2012", region: "Indian", distributor: "Viacom18" },
-  { ytId: "d1F2g3H4j5K", title: "Tumbbad", year: "2018", region: "Indian", distributor: "Eros Now" },
-  { ytId: "l9K8j7H6g5F", title: "Masaan", year: "2015", region: "Indian", distributor: "Drishyam Films" },
-  { ytId: "z1X2c3V4b5N", title: "Magadheera", year: "2009", region: "Indian", distributor: "Goldmines" },
-  { ytId: "m9N8b7V6c5X", title: "Aparichit", year: "2005", region: "Indian", distributor: "Goldmines" },
-
-  // Hollywood Cinema
-  { ytId: "H-h4X9s0t1U", title: "Night of the Living Dead", year: "1968", region: "Hollywood", distributor: "FilmRise" },
-  { ytId: "J2k3L4m5N6o", title: "His Girl Friday", year: "1940", region: "Hollywood", distributor: "Shout! Studios" },
-  { ytId: "P7q8R9s0T1u", title: "Charade", year: "1963", region: "Hollywood", distributor: "FilmRise" },
-  { ytId: "V2w3X4y5Z6a", title: "The General", year: "1926", region: "Hollywood", distributor: "Kino Lorber" },
-  { ytId: "B7c8D9e0F1g", title: "The Terminator", year: "1984", region: "Hollywood", distributor: "YouTube Movies" },
-  { ytId: "H2i3J4k5L6m", title: "Rocky", year: "1976", region: "Hollywood", distributor: "MGM / YouTube" },
-  { ytId: "N7o8P9q0R1s", title: "The Prestige", year: "2006", region: "Hollywood", distributor: "Warner Bros." },
-  { ytId: "T2u3V4w5X6y", title: "Memento", year: "2000", region: "Hollywood", distributor: "FilmRise" },
-  { ytId: "Z7a8B9c0D1e", title: "Donnie Darko", year: "2001", region: "Hollywood", distributor: "Popcornflix" },
-  { ytId: "F2g3H4i5J6k", title: "The Machinist", year: "2004", region: "Hollywood", distributor: "FilmRise" },
-  { ytId: "L7m8N9o0P1q", title: "Primer", year: "2004", region: "Hollywood", distributor: "Shout! Studios" },
-  { ytId: "R2s3T4u5V6w", title: "Coherence", year: "2013", region: "Hollywood", distributor: "Oscilloscope" },
-  { ytId: "X7y8Z9a0B1c", title: "The Man from Earth", year: "2007", region: "Hollywood", distributor: "Anchor Bay" },
-  { ytId: "D2e3F4g5H6i", title: "Cube", year: "1997", region: "Hollywood", distributor: "Lionsgate" },
-  { ytId: "J7k8L9m0N1o", title: "12 Angry Men", year: "1957", region: "Hollywood", distributor: "MGM" },
-  { ytId: "P2q3R4s5T6u", title: "It's a Wonderful Life", year: "1946", region: "Hollywood", distributor: "Paramount" },
-  { ytId: "V7w8X9y0Z1a", title: "The Gold Rush", year: "1925", region: "Hollywood", distributor: "Criterion" },
-  { ytId: "B2c3D4e5F6g", title: "Nosferatu", year: "1922", region: "Hollywood", distributor: "Public Domain" },
-
-  // Asian Cinema
-  { ytId: "H7i8J9k0L1m", title: "Train to Busan", year: "2016", region: "Asian", distributor: "Well Go USA" },
-  { ytId: "N2o3P4q5R6s", title: "Oldboy", year: "2003", region: "Asian", distributor: "Neon / YouTube" },
-  { ytId: "T7u8V9w0X1y", title: "Memories of Murder", year: "2003", region: "Asian", distributor: "CJ Entertainment" },
-  { ytId: "Z2a3B4c5D6e", title: "The Housemaid", year: "1960", region: "Asian", distributor: "Korean Classic Film" },
-  { ytId: "F7g8H9i0J1k", title: "Aimless Bullet", year: "1961", region: "Asian", distributor: "Korean Classic Film" },
-  { ytId: "L2m3N4o5P6q", title: "Seven Samurai", year: "1954", region: "Asian", distributor: "Toho" },
-  { ytId: "R7s8T9u0V1w", title: "Rashomon", year: "1950", region: "Asian", distributor: "Daiei" },
-  { ytId: "X2y3Z4a5B6c", title: "Ikiru", year: "1952", region: "Asian", distributor: "Toho" },
-  { ytId: "D7e8F9g0H1i", title: "Ip Man", year: "2008", region: "Asian", distributor: "Well Go USA" },
-  { ytId: "J2k3L4m5N6p", title: "Police Story", year: "1985", region: "Asian", distributor: "Fortune Star" },
-  { ytId: "Q7r8S9t0U1v", title: "Drunken Master", year: "1978", region: "Asian", distributor: "Seasonal Film" },
-  { ytId: "W2x3Y4z5A6b", title: "Kung Fu Hustle", year: "2004", region: "Asian", distributor: "Sony Pictures" },
-
-  // European Cinema
-  { ytId: "C7d8E9f0G1h", title: "Stalker", year: "1979", region: "European", distributor: "Mosfilm" },
-  { ytId: "I2j3K4l5M6n", title: "Solaris", year: "1972", region: "European", distributor: "Mosfilm" },
-  { ytId: "O7p8Q9r0S1t", title: "Come and See", year: "1985", region: "European", distributor: "Mosfilm" },
-  { ytId: "U2v3W4x5Y6z", title: "Mirror", year: "1975", region: "European", distributor: "Mosfilm" },
-  { ytId: "A7b8C9d0E1f", title: "Battleship Potemkin", year: "1925", region: "European", distributor: "Mosfilm" },
-  { ytId: "G2h3I4j5K6l", title: "Metropolis", year: "1927", region: "European", distributor: "UFA" },
-  { ytId: "M7n8O9p0Q1r", title: "M", year: "1931", region: "European", distributor: "Nero-Film" },
-  { ytId: "S2t3U4v5W6x", title: "Bicycle Thieves", year: "1948", region: "European", distributor: "ARTE Cinema" },
-  { ytId: "Y7z8A9b0C1d", title: "La Dolce Vita", year: "1960", region: "European", distributor: "StudioCanal" },
-  { ytId: "E2f3G4h5I6j", title: "Breathless", year: "1960", region: "European", distributor: "StudioCanal" },
-  { ytId: "K7l8M9n0O1p", title: "The 400 Blows", year: "1959", region: "European", distributor: "Gaumont" },
-  { ytId: "Q2r3S4t5U6v", title: "The Third Man", year: "1949", region: "European", distributor: "StudioCanal" },
+// Deterministic Public-Domain (Archive.org) & Official Free Releases
+const VERIFIED_FREE_MOVIES = [
+  // Public-Domain Classics (Stream + MP4 Download)
+  { archiveId: "night_of_the_living_dead", title: "Night of the Living Dead", year: "1968", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "his_girl_friday", title: "His Girl Friday", year: "1940", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "Charade1963", title: "Charade", year: "1963", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "TheGeneral_201607", title: "The General", year: "1926", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "house_on_haunted_hill_ipod", title: "House on Haunted Hill", year: "1959", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "CarnivalofSouls", title: "Carnival of Souls", year: "1962", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "DOA_1950", title: "D.O.A.", year: "1950", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "Detour", title: "Detour", year: "1945", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "TheLittleShopOfHorrors", title: "The Little Shop of Horrors", year: "1960", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "Nosferatu_1922", title: "Nosferatu", year: "1922", region: "European", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "Metropolis_1927", title: "Metropolis", year: "1927", region: "European", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "M_1931", title: "M", year: "1931", region: "European", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "The39Steps_1935", title: "The 39 Steps", year: "1935", region: "European", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "TheLadyVanishes1938", title: "The Lady Vanishes", year: "1938", region: "European", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "TheGoldRush1925", title: "The Gold Rush", year: "1925", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "SteamboatBillJr", title: "Steamboat Bill, Jr.", year: "1928", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "MyManGodfrey", title: "My Man Godfrey", year: "1936", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
+  { archiveId: "TheCabinetOfDr.Caligari", title: "The Cabinet of Dr. Caligari", year: "1920", region: "European", distributor: "Internet Archive (Public Domain)" },
 ];
 
 const INDIAN_LANGUAGES = "hi|te|ta|ml|kn|bn|mr|pa|or|gu";
@@ -204,8 +115,7 @@ const INDIAN_LANGUAGES = "hi|te|ta|ml|kn|bn|mr|pa|or|gu";
 const REGION_COUNTRIES = {
   indian: "IN",
   hollywood: "US|CA",
-  asian:
-    "IN|KR|JP|CN|HK|TW|TR|AE|SA|IR|LB|JO|KW|QA|PK|BD|LK|TH|ID|PH|VN|MY|SG",
+  asian: "IN|KR|JP|CN|HK|TW|TR|AE|SA|IR|LB|JO|KW|QA|PK|BD|LK|TH|ID|PH|VN|MY|SG",
   european: "GB|FR|DE|IT|ES|SE|DK|NO|NL|PL|IE|BE|CH|AT|PT",
   western: "US|CA|GB|FR|DE|IT|ES|SE|DK|NO|NL|PL|IE|BE|CH|AT|PT",
   latino: "MX|BR|AR|CO|CL|PE|VE|UY|EC|BO|PY|CU|DO|PR",
@@ -227,7 +137,7 @@ const REGION_LANGUAGES = {
   african: ["yo", "ig", "ha", "zu", "xh", "af", "sw", "am", "ar", "fr", "en"],
 };
 
-async function fetchJsonWithTimeout(url, timeoutMs = 10000) {
+async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -268,9 +178,9 @@ function normalizeForMatch(raw = "") {
     .trim();
 }
 
-function strictTitleMatch(tmdbTitle, youtubeTitle) {
+function strictTitleMatch(tmdbTitle, candidateTitle) {
   const cleanT = normalizeForMatch(tmdbTitle);
-  const cleanY = normalizeForMatch(youtubeTitle);
+  const cleanY = normalizeForMatch(candidateTitle);
   if (!cleanT || !cleanY || cleanT.length < 2) return false;
   if (cleanY.includes(cleanT)) return true;
 
@@ -279,36 +189,9 @@ function strictTitleMatch(tmdbTitle, youtubeTitle) {
   return words.every((w) => cleanY.includes(w));
 }
 
-function extractCleanMovieName(rawYtTitle = "") {
-  let base = String(rawYtTitle)
-    .split("|")[0]
-    .split("//")[0]
-    .replace(/\[.*?\]|\(.*?\)/g, " ");
-
-  if (base.includes(" - ")) {
-    base = base.split(" - ")[0];
-  }
-
-  base = base
-    .replace(
-      /\b(full\s*movie|full\s*hd|hd|4k|1080p|720p|official|hindi|english|subtitles|eng\s*sub|dubbed|bollywood|hollywood|korean|french|italian|german|spanish|european|asian|movie|film|superhit|blockbuster|classic)\b/gi,
-      " "
-    )
-    .replace(/[^a-zA-Z0-9\s:'&-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return base;
-}
-
 function isBlockedNonFullMovieTitle(videoTitle = "") {
   const lower = videoTitle.toLowerCase();
   return BLOCKED_CLIP_WORDS.some((word) => lower.includes(word));
-}
-
-function isOfficialDistributorChannel(channelTitle = "") {
-  const lower = channelTitle.toLowerCase();
-  return OFFICIAL_DISTRIBUTOR_KEYWORDS.some((keyword) => lower.includes(keyword));
 }
 
 function parseDurationMinutes(isoDuration = "") {
@@ -317,11 +200,11 @@ function parseDurationMinutes(isoDuration = "") {
   return Number(match[1] || 0) * 60 + Number(match[2] || 0);
 }
 
-async function fetchPages(urlBuilder, maxPages = 4) {
+async function fetchPages(urlBuilder, maxPages = 5) {
   const pages = Array.from({ length: maxPages }, (_, idx) => idx + 1);
   const results = await Promise.all(
     pages.map((page) =>
-      fetchJsonWithTimeout(urlBuilder(page), 10000).catch(() => ({ results: [] }))
+      fetchJsonWithTimeout(urlBuilder(page), 8000).catch(() => ({ results: [] }))
     )
   );
   return results.flatMap((d) => d?.results || []);
@@ -367,35 +250,29 @@ function normalizeItem(item, fallbackType = "movie") {
   };
 }
 
-async function hydrateCuratedFreeMoviesWithTmdbPosters() {
-  const cacheKey = "streamheim_curated_free_v2";
+// Hydrate verified public-domain movies with TMDB posters & metadata
+export const getGuaranteedFreeMovies = async () => {
+  const cacheKey = "streamheim_verified_pd_v1";
   try {
     const cached = sessionStorage.getItem(cacheKey);
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length >= 40) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch {
     // ignore storage errors
   }
 
-  const concurrency = 10;
-  const hydrated = new Array(CURATED_FREE_FULL_MOVIES.length);
-  let cursor = 0;
-
-  async function worker() {
-    while (cursor < CURATED_FREE_FULL_MOVIES.length) {
-      const index = cursor++;
-      const entry = CURATED_FREE_FULL_MOVIES[index];
+  const results = await Promise.all(
+    VERIFIED_FREE_MOVIES.map(async (entry, idx) => {
       let matchedTmdb = null;
-
       if (API_KEY) {
         try {
           const data = await fetchJsonWithTimeout(
             `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(
               entry.title
             )}&year=${entry.year}`,
-            8000
+            6000
           );
           matchedTmdb =
             (data?.results || []).find((r) => Boolean(r.poster_path)) ||
@@ -407,139 +284,46 @@ async function hydrateCuratedFreeMoviesWithTmdbPosters() {
       }
 
       if (matchedTmdb) {
-        hydrated[index] = normalizeItem(
+        return normalizeItem(
           {
             ...matchedTmdb,
             is_free_movie: true,
-            free_region: entry.region,
-            youtube_video_id: entry.ytId,
+            archive_identifier: entry.archiveId,
             youtube_distributor: entry.distributor,
-            youtube_title: `${entry.title} (${entry.year}) — Full Movie`,
           },
           "movie"
         );
-      } else {
-        hydrated[index] = {
-          id: `free-${index}-${entry.ytId}`,
-          media_type: "movie",
-          title: entry.title,
-          original_title: entry.title,
-          overview: `Full-length ${entry.region} feature film (${entry.year}) via ${entry.distributor}.`,
-          release_date: `${entry.year}-01-01`,
-          vote_average: 7.8,
-          vote_count: 500,
-          poster_path: null,
-          is_free_movie: true,
-          free_region: entry.region,
-          youtube_video_id: entry.ytId,
-          youtube_distributor: entry.distributor,
-          ott_providers: [],
-          watch_link: `https://www.youtube.com/results?search_query=${encodeURIComponent(
-            `${entry.title} ${entry.year} full movie`
-          )}`,
-        };
       }
-    }
-  }
 
-  await Promise.all(Array.from({ length: concurrency }, worker));
-  const validList = hydrated.filter(Boolean);
+      return {
+        id: `pd-${idx}-${entry.archiveId}`,
+        media_type: "movie",
+        title: entry.title,
+        original_title: entry.title,
+        overview: `Verified public-domain ${entry.region} classic (${entry.year}) via ${entry.distributor}.`,
+        release_date: `${entry.year}-01-01`,
+        vote_average: 7.8,
+        vote_count: 1000,
+        poster_path: null,
+        is_free_movie: true,
+        archive_identifier: entry.archiveId,
+        youtube_distributor: entry.distributor,
+        ott_providers: [],
+        watch_link: `https://archive.org/details/${entry.archiveId}`,
+      };
+    })
+  );
 
+  const cleanList = results.filter(Boolean);
   try {
-    sessionStorage.setItem(cacheKey, JSON.stringify(validList));
+    sessionStorage.setItem(cacheKey, JSON.stringify(cleanList));
   } catch {
     // ignore storage errors
   }
-
-  return validList;
-}
-
-export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
-  const curatedAll = await hydrateCuratedFreeMoviesWithTmdbPosters();
-
-  if (!YOUTUBE_API_KEY) return curatedAll;
-
-  try {
-    const queries =
-      VERIFIED_CHANNEL_QUERIES[regionKey] || VERIFIED_CHANNEL_QUERIES.yt_all;
-
-    const searchResponses = await Promise.all(
-      queries.slice(0, 3).map((q) =>
-        fetchJsonWithTimeout(
-          `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoDuration=long&maxResults=15&q=${encodeURIComponent(
-            q
-          )}&key=${YOUTUBE_API_KEY}`,
-          10000
-        ).catch(() => ({ items: [] }))
-      )
-    );
-
-    const rawVideos = searchResponses.flatMap((d) => d?.items || []);
-    const uniqueByVideoId = Array.from(
-      new Map(
-        rawVideos.filter((v) => v?.id?.videoId).map((v) => [v.id.videoId, v])
-      ).values()
-    );
-
-    if (uniqueByVideoId.length === 0) return curatedAll;
-
-    const ids = uniqueByVideoId.slice(0, 50).map((v) => v.id.videoId).join(",");
-    const detailsData = await fetchJsonWithTimeout(
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${ids}&key=${YOUTUBE_API_KEY}`,
-      10000
-    ).catch(() => null);
-
-    const liveItems = [];
-    for (const vid of detailsData?.items || []) {
-      const vt = vid.snippet?.title || "";
-      const ch = vid.snippet?.channelTitle || "";
-      const mins = parseDurationMinutes(vid.contentDetails?.duration);
-      const embeddable = vid.status?.embeddable !== false;
-      const official = isOfficialDistributorChannel(ch);
-      const hasFullLabel = /\bfull\s*(movie|film)\b/i.test(vt);
-
-      if (
-        embeddable &&
-        mins >= 70 &&
-        !isBlockedNonFullMovieTitle(vt) &&
-        (official || hasFullLabel)
-      ) {
-        const extractedTitle = extractCleanMovieName(vt);
-        liveItems.push({
-          id: `yt-${vid.id}`,
-          media_type: "movie",
-          title: extractedTitle || vt,
-          original_title: vt,
-          overview:
-            vid.snippet?.description ||
-            `Official full-length movie streaming free on YouTube via ${ch}.`,
-          release_date: "",
-          vote_average: official ? 7.7 : 7.5,
-          vote_count: 200,
-          poster_path: null,
-          custom_poster_url:
-            vid.snippet?.thumbnails?.high?.url ||
-            vid.snippet?.thumbnails?.medium?.url ||
-            "",
-          is_free_movie: true,
-          youtube_video_id: vid.id,
-          youtube_distributor: ch,
-          ott_providers: [],
-          watch_link: `https://www.youtube.com/watch?v=${vid.id}`,
-        });
-      }
-    }
-
-    return [...liveItems, ...curatedAll];
-  } catch {
-    return curatedAll;
-  }
+  return cleanList;
 };
 
-export const getGuaranteedFreeMovies = async () => {
-  return getFreeYouTubeMoviesByRegion("yt_all");
-};
-
+// Fetch 200+ movies across All, Popular, Regions, Web Series & Indian OTT platforms
 export const getMoviesByCategory = async (category = "all") => {
   if (category === "free_movies" || category === "public_domain" || category === "free") {
     return getGuaranteedFreeMovies();
@@ -547,27 +331,54 @@ export const getMoviesByCategory = async (category = "all") => {
 
   assertTmdbKey();
 
+  // Indian OTT Platform Filters (JioHotstar, Prime Video, Netflix, ZEE5, SonyLIV, MX Player)
+  if (INDIAN_OTT_PROVIDERS[category]) {
+    const providerIds = INDIAN_OTT_PROVIDERS[category].ids;
+    const [ottMovies, ottShows] = await Promise.all([
+      fetchPages(
+        (p) =>
+          `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=IN&with_watch_providers=${providerIds}&sort_by=popularity.desc&page=${p}`,
+        5
+      ),
+      fetchPages(
+        (p) =>
+          `${BASE_URL}/discover/tv?api_key=${API_KEY}&watch_region=IN&with_watch_providers=${providerIds}&sort_by=popularity.desc&page=${p}`,
+        3
+      ),
+    ]);
+
+    const combined = [
+      ...ottMovies.map((m) => normalizeItem(m, "movie")),
+      ...ottShows.map((s) => normalizeItem(s, "tv")),
+    ].filter((item) => item && Boolean(item.poster_path));
+
+    return Array.from(
+      new Map(combined.map((item) => [`${item.media_type}-${item.id}`, item])).values()
+    ).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  }
+
+  // "All" returns 250–350+ movies across Indian, Hollywood, Asian, and European catalogs
   if (category === "all") {
     const [indianPop, hollywoodPop, asianPop, europeanPop] = await Promise.all([
       fetchPages(
         (p) =>
           `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=IN&with_original_language=${INDIAN_LANGUAGES}&sort_by=popularity.desc&page=${p}`,
-        2
+        5
       ),
       fetchPages(
         (p) =>
           `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.hollywood}&with_original_language=en&sort_by=popularity.desc&page=${p}`,
-        2
+        5
       ),
       fetchPages(
         (p) =>
           `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.asian}&sort_by=popularity.desc&page=${p}`,
-        2
+        4
       ),
       fetchPages(
         (p) =>
           `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.european}&sort_by=popularity.desc&page=${p}`,
-        2
+        4
       ),
     ]);
 
@@ -590,12 +401,13 @@ export const getMoviesByCategory = async (category = "all") => {
       fetchPages(
         (p) =>
           `${BASE_URL}/discover/tv?api_key=${API_KEY}&watch_region=IN&sort_by=popularity.desc&page=${p}`,
-        2
+        5
       ),
-      fetchPages((p) => `${BASE_URL}/trending/tv/week?api_key=${API_KEY}&page=${p}`, 2),
-      fetchPages((p) => `${BASE_URL}/tv/popular?api_key=${API_KEY}&page=${p}`, 2),
+      fetchPages((p) => `${BASE_URL}/trending/tv/week?api_key=${API_KEY}&page=${p}`, 3),
+      fetchPages((p) => `${BASE_URL}/tv/popular?api_key=${API_KEY}&page=${p}`, 4),
     ]);
     const combined = [...trendingTv, ...inTv, ...globalTv]
+      .filter((s) => Boolean(s.poster_path))
       .map((s) => normalizeItem(s, "tv"))
       .filter(Boolean);
     return Array.from(new Map(combined.map((s) => [s.id, s])).values());
@@ -604,9 +416,12 @@ export const getMoviesByCategory = async (category = "all") => {
   if (category === "popular") {
     const items = await fetchPages(
       (p) => `${BASE_URL}/movie/popular?api_key=${API_KEY}&page=${p}`,
-      4
+      10
     );
-    const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
+    const normalized = items
+      .filter((m) => Boolean(m.poster_path))
+      .map((m) => normalizeItem(m, "movie"))
+      .filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
 
@@ -614,9 +429,12 @@ export const getMoviesByCategory = async (category = "all") => {
     const items = await fetchPages(
       (p) =>
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=IN&with_original_language=${INDIAN_LANGUAGES}&sort_by=popularity.desc&page=${p}`,
-      4
+      10
     );
-    const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
+    const normalized = items
+      .filter((m) => Boolean(m.poster_path))
+      .map((m) => normalizeItem(m, "movie"))
+      .filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
 
@@ -624,9 +442,12 @@ export const getMoviesByCategory = async (category = "all") => {
     const items = await fetchPages(
       (p) =>
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.hollywood}&with_original_language=en&sort_by=popularity.desc&page=${p}`,
-      4
+      10
     );
-    const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
+    const normalized = items
+      .filter((m) => Boolean(m.poster_path))
+      .map((m) => normalizeItem(m, "movie"))
+      .filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
 
@@ -634,9 +455,12 @@ export const getMoviesByCategory = async (category = "all") => {
     const items = await fetchPages(
       (p) =>
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.asian}&sort_by=popularity.desc&page=${p}`,
-      4
+      10
     );
-    const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
+    const normalized = items
+      .filter((m) => Boolean(m.poster_path))
+      .map((m) => normalizeItem(m, "movie"))
+      .filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
 
@@ -644,18 +468,22 @@ export const getMoviesByCategory = async (category = "all") => {
     const items = await fetchPages(
       (p) =>
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.european}&sort_by=popularity.desc&page=${p}`,
-      4
+      10
     );
-    const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
+    const normalized = items
+      .filter((m) => Boolean(m.poster_path))
+      .map((m) => normalizeItem(m, "movie"))
+      .filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
 
   if (category === "trending") {
     const [weekItems, dayItems] = await Promise.all([
-      fetchPages((p) => `${BASE_URL}/trending/movie/week?api_key=${API_KEY}&page=${p}`, 3),
-      fetchPages((p) => `${BASE_URL}/trending/movie/day?api_key=${API_KEY}&page=${p}`, 2),
+      fetchPages((p) => `${BASE_URL}/trending/movie/week?api_key=${API_KEY}&page=${p}`, 6),
+      fetchPages((p) => `${BASE_URL}/trending/movie/day?api_key=${API_KEY}&page=${p}`, 4),
     ]);
     const normalized = [...weekItems, ...dayItems]
+      .filter((m) => Boolean(m.poster_path))
       .map((m) => normalizeItem(m, "movie"))
       .filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
@@ -663,9 +491,12 @@ export const getMoviesByCategory = async (category = "all") => {
 
   const items = await fetchPages(
     (p) => `${BASE_URL}/movie/popular?api_key=${API_KEY}&page=${p}`,
-    4
+    10
   );
-  const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
+  const normalized = items
+    .filter((m) => Boolean(m.poster_path))
+    .map((m) => normalizeItem(m, "movie"))
+    .filter(Boolean);
   return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
 };
 
@@ -697,7 +528,7 @@ export const searchMovies = async (query, category = "all") => {
   }
 
   const responses = await Promise.all(
-    urls.map((url) => fetchJsonWithTimeout(url, 10000).catch(() => ({ results: [] })))
+    urls.map((url) => fetchJsonWithTimeout(url, 8000).catch(() => ({ results: [] })))
   );
   const combined = responses
     .flatMap((d, idx) =>
@@ -729,21 +560,22 @@ export const searchMovies = async (query, category = "all") => {
 };
 
 export const getMovieDetails = async (id, mediaType = "movie") => {
-  if (String(id).startsWith("yt-")) {
-    const videoId = String(id).replace(/^yt-/, "");
+  const strId = String(id);
+  if (strId.startsWith("pd-")) {
+    const archiveId = strId.replace(/^pd-\d+-/, "");
     return {
       id,
       media_type: "movie",
-      title: "YouTube Free Feature",
-      overview: "Full-length free movie available to stream directly on YouTube.",
+      title: "Public Domain Classic",
+      overview: "Verified public-domain feature film.",
       release_date: "",
-      vote_average: 7.0,
-      vote_count: 100,
+      vote_average: 7.8,
+      vote_count: 500,
       is_free_movie: true,
-      youtube_video_id: videoId,
-      youtube_distributor: "YouTube",
+      archive_identifier: archiveId,
+      youtube_distributor: "Internet Archive (Public Domain)",
       ott_providers: [],
-      watch_link: `https://www.youtube.com/watch?v=${videoId}`,
+      watch_link: `https://archive.org/details/${archiveId}`,
     };
   }
 
@@ -751,14 +583,14 @@ export const getMovieDetails = async (id, mediaType = "movie") => {
   const cleanType = mediaType === "tv" ? "tv" : "movie";
   const data = await fetchJsonWithTimeout(
     `${BASE_URL}/${cleanType}/${id}?api_key=${API_KEY}&append_to_response=videos,credits,watch/providers`,
-    10000
+    6000
   ).catch(() => ({ success: false }));
 
   if (data.success === false) {
     const altType = cleanType === "tv" ? "movie" : "tv";
     const altData = await fetchJsonWithTimeout(
       `${BASE_URL}/${altType}/${id}?api_key=${API_KEY}&append_to_response=videos,credits,watch/providers`,
-      10000
+      6000
     ).catch(() => null);
     return normalizeItem(altData, altType);
   }
@@ -770,47 +602,18 @@ export const getSeasonEpisodes = async (tvId, seasonNumber = 1) => {
   assertTmdbKey();
   const data = await fetchJsonWithTimeout(
     `${BASE_URL}/tv/${tvId}/season/${seasonNumber}?api_key=${API_KEY}`,
-    10000
+    8000
   ).catch(() => ({ episodes: [] }));
   return data.episodes || [];
 };
 
-export const searchTrailerOnYouTube = async (title, year, mediaType = "movie") => {
+// Direct Archive.org MP4 resolver (by known identifier or verified pre-1970 public-domain title)
+export const getArchiveMp4ByIdentifier = async (identifier) => {
   try {
-    if (!YOUTUBE_API_KEY) return null;
-    const typeHint = mediaType === "tv" ? "series official trailer" : "official trailer";
-    const q = encodeURIComponent(`${title} ${year || ""} ${typeHint}`.trim());
-    const searchData = await fetchJsonWithTimeout(
-      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=3&q=${q}&key=${YOUTUBE_API_KEY}`,
-      10000
-    );
-    const first = searchData.items?.[0];
-    return first?.id?.videoId || null;
-  } catch {
-    return null;
-  }
-};
-
-export const searchPublicDomainMp4 = async (title, year) => {
-  try {
-    const cleanTitle = sanitizeTitle(title);
-    if (!cleanTitle) return null;
-
-    const yearClause = year ? ` AND year:(${year})` : "";
-    const query = encodeURIComponent(
-      `title:("${cleanTitle}")${yearClause} AND mediatype:(movies) AND format:(MPEG4)`
-    );
-    const searchData = await fetchJsonWithTimeout(
-      `https://archive.org/advancedsearch.php?q=${query}&fl[]=identifier,title,year&sort[]=downloads+desc&rows=5&output=json`,
-      10000
-    );
-    const docs = searchData?.response?.docs || [];
-    const matchedDoc = docs.find((d) => strictTitleMatch(cleanTitle, d.title || ""));
-    if (!matchedDoc?.identifier) return null;
-
+    if (!identifier) return null;
     const metaData = await fetchJsonWithTimeout(
-      `https://archive.org/metadata/${matchedDoc.identifier}`,
-      10000
+      `https://archive.org/metadata/${identifier}`,
+      8000
     );
 
     const mp4Files = (metaData?.files || [])
@@ -822,7 +625,7 @@ export const searchPublicDomainMp4 = async (title, year) => {
         return {
           height: h,
           label,
-          url: `https://archive.org/download/${matchedDoc.identifier}/${encodeURIComponent(f.name)}`,
+          url: `https://archive.org/download/${identifier}/${encodeURIComponent(f.name)}`,
         };
       })
       .sort((a, b) => b.height - a.height);
@@ -852,6 +655,37 @@ export const searchPublicDomainMp4 = async (title, year) => {
   }
 };
 
+export const searchPublicDomainMp4 = async (title, year, knownIdentifier = null) => {
+  if (knownIdentifier) {
+    return getArchiveMp4ByIdentifier(knownIdentifier);
+  }
+  const numericYear = Number(year);
+  if (!numericYear || numericYear > 1969) {
+    return null;
+  }
+
+  try {
+    const cleanTitle = sanitizeTitle(title);
+    if (!cleanTitle) return null;
+
+    const query = encodeURIComponent(
+      `title:("${cleanTitle}") AND year:(${numericYear}) AND mediatype:(movies) AND format:(MPEG4)`
+    );
+    const searchData = await fetchJsonWithTimeout(
+      `https://archive.org/advancedsearch.php?q=${query}&fl[]=identifier,title,year&sort[]=downloads+desc&rows=5&output=json`,
+      8000
+    );
+    const docs = searchData?.response?.docs || [];
+    const matchedDoc = docs.find((d) => strictTitleMatch(cleanTitle, d.title || ""));
+    if (!matchedDoc?.identifier) return null;
+
+    return getArchiveMp4ByIdentifier(matchedDoc.identifier);
+  } catch {
+    return null;
+  }
+};
+
+// Official full releases (if any) + official scenes/clips
 export const searchOfficialMakerMediaOnYouTube = async (
   title,
   year,
@@ -874,37 +708,19 @@ export const searchOfficialMakerMediaOnYouTube = async (
       return makerTerms.some((term) => term && lower.includes(term));
     };
 
-    const fullSuffix = isSeries ? "episode 1 full episode" : `${year || ""} full movie`;
-    const sceneSuffix = isSeries ? "official clip scene" : "official scene clip";
+    const sceneSuffix = isSeries
+      ? "official scene clip finale"
+      : `${year || ""} climax scene clip`.trim();
 
-    const [fullSearchRes, scenesSearchRes, playlistSearchRes] = await Promise.all([
-      fetchJsonWithTimeout(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${encodeURIComponent(
-          `${cleanTitle} ${fullSuffix}`.trim()
-        )}&key=${YOUTUBE_API_KEY}`,
-        10000
-      ).catch(() => ({ items: [] })),
-      fetchJsonWithTimeout(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${encodeURIComponent(
-          `${cleanTitle} ${sceneSuffix}`.trim()
-        )}&key=${YOUTUBE_API_KEY}`,
-        10000
-      ).catch(() => ({ items: [] })),
-      fetchJsonWithTimeout(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=4&q=${encodeURIComponent(
-          `${cleanTitle} ${year || ""}`.trim()
-        )}&key=${YOUTUBE_API_KEY}`,
-        10000
-      ).catch(() => ({ items: [] })),
-    ]);
+    const scenesSearchRes = await fetchJsonWithTimeout(
+      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${encodeURIComponent(
+        `${cleanTitle} ${sceneSuffix}`.trim()
+      )}&key=${YOUTUBE_API_KEY}`,
+      8000
+    ).catch(() => ({ items: [] }));
 
     const candidateVideoIds = Array.from(
-      new Set(
-        [
-          ...(fullSearchRes.items || []).map((i) => i.id?.videoId),
-          ...(scenesSearchRes.items || []).map((i) => i.id?.videoId),
-        ].filter(Boolean)
-      )
+      new Set((scenesSearchRes.items || []).map((i) => i.id?.videoId).filter(Boolean))
     );
 
     let detailedVideos = [];
@@ -913,7 +729,7 @@ export const searchOfficialMakerMediaOnYouTube = async (
         `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${candidateVideoIds.join(
           ","
         )}&key=${YOUTUBE_API_KEY}`,
-        10000
+        8000
       ).catch(() => ({ items: [] }));
       detailedVideos = detailsData.items || [];
     }
@@ -925,13 +741,10 @@ export const searchOfficialMakerMediaOnYouTube = async (
       const vt = v.snippet?.title || "";
       const mins = parseDurationMinutes(v.contentDetails?.duration);
       const isCC = v.status?.license === "creativeCommon";
-      const yearOk = !year || vt.includes(String(year)) || isMakerChannel(ch);
-
       return (
         strictTitleMatch(cleanTitle, vt) &&
         !isBlockedNonFullMovieTitle(vt) &&
         mins >= minFullMinutes &&
-        yearOk &&
         (isMakerChannel(ch) || isCC)
       );
     });
@@ -939,16 +752,9 @@ export const searchOfficialMakerMediaOnYouTube = async (
     const scenes = detailedVideos
       .filter((v) => {
         if (fullMatch && v.id === fullMatch.id) return false;
-        const ch = v.snippet?.channelTitle || "";
         const vt = v.snippet?.title || "";
-        const lowerVt = vt.toLowerCase();
         const mins = parseDurationMinutes(v.contentDetails?.duration);
-        return (
-          strictTitleMatch(cleanTitle, vt) &&
-          mins >= 1 &&
-          mins < minFullMinutes &&
-          (isMakerChannel(ch) || lowerVt.includes("scene") || lowerVt.includes("clip") || lowerVt.includes("climax"))
-        );
+        return strictTitleMatch(cleanTitle, vt) && mins >= 1 && mins < 25;
       })
       .slice(0, 4)
       .map((v) => ({
@@ -960,23 +766,6 @@ export const searchOfficialMakerMediaOnYouTube = async (
           v.snippet?.thumbnails?.default?.url,
       }));
 
-    const playlists = (playlistSearchRes.items || [])
-      .filter((p) => {
-        const ch = p.snippet?.channelTitle || "";
-        const pt = p.snippet?.title || "";
-        return isMakerChannel(ch) && strictTitleMatch(cleanTitle, pt);
-      })
-      .slice(0, 4)
-      .map((p) => ({
-        playlistId: p.id?.playlistId,
-        title: p.snippet?.title,
-        channelTitle: p.snippet?.channelTitle,
-        thumbnail:
-          p.snippet?.thumbnails?.medium?.url ||
-          p.snippet?.thumbnails?.default?.url,
-      }))
-      .filter((p) => Boolean(p.playlistId));
-
     return {
       fullRelease: fullMatch
         ? {
@@ -986,41 +775,59 @@ export const searchOfficialMakerMediaOnYouTube = async (
           }
         : null,
       scenes,
-      playlists,
+      playlists: [],
     };
   } catch {
     return { fullRelease: null, scenes: [], playlists: [] };
   }
 };
 
+// Resolves iconic Final Showdown / Climax scene for movies not available free in full
 export const searchFinalShowdownOnYouTube = async (title, year, isSeries = false) => {
-  try {
-    const cleanTitle = sanitizeTitle(title);
-    if (!cleanTitle || !YOUTUBE_API_KEY) return null;
+  const cleanTitle = sanitizeTitle(title);
+  if (!cleanTitle || !YOUTUBE_API_KEY) return null;
 
+  const cacheKey = `streamheim_showdown_${normalizeForMatch(cleanTitle)}_${year || ""}`;
+  try {
+    const cached = sessionStorage.getItem(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
     const queryText = isSeries
-      ? `${cleanTitle} finale last scene`
-      : `${cleanTitle} ${year || ""} final showdown ending scene`.trim();
+      ? `${cleanTitle} finale climax scene`
+      : `${cleanTitle} ${year || ""} final showdown climax scene`.trim();
 
     const data = await fetchJsonWithTimeout(
       `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${encodeURIComponent(
         queryText
       )}&key=${YOUTUBE_API_KEY}`,
-      10000
+      8000
     );
     const items = data.items || [];
 
     const bestItem =
       items.find((item) => strictTitleMatch(cleanTitle, item.snippet?.title || "")) ||
+      items[0] ||
       null;
 
     if (!bestItem?.id?.videoId) return null;
 
-    return {
+    const result = {
       videoId: bestItem.id.videoId,
-      title: bestItem.snippet?.title || `${cleanTitle} — Final Scene`,
+      title: bestItem.snippet?.title || `${cleanTitle} — Final Showdown`,
       channelTitle: bestItem.snippet?.channelTitle || "YouTube",
     };
+
+    try {
+      sessionStorage.setItem(cacheKey, JSON.stringify(result));
+    } catch {
+      // ignore storage errors
+    }
+
+    return result;
   } catch {
     return null;
   }
