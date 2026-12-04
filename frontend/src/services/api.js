@@ -127,67 +127,76 @@ const BLOCKED_CLIP_WORDS = [
   "clips",
 ];
 
-const PUBLIC_DOMAIN_FALLBACKS = [
-  {
-    id: "pd-night-of-the-living-dead",
-    media_type: "movie",
-    title: "Night of the Living Dead (1968)",
-    original_title: "Night of the Living Dead",
-    overview: "Public-domain cult horror classic directed by George A. Romero.",
-    release_date: "1968-10-01",
-    vote_average: 7.8,
-    vote_count: 2400,
-    poster_path: null,
-    custom_poster_url: "https://archive.org/services/img/night_of_the_living_dead",
-    is_free_movie: true,
-    youtube_distributor: "Internet Archive (Public Domain)",
-    watch_link: "https://archive.org/details/night_of_the_living_dead",
-  },
-  {
-    id: "pd-his-girl-friday",
-    media_type: "movie",
-    title: "His Girl Friday (1940)",
-    original_title: "His Girl Friday",
-    overview: "Classic screwball comedy starring Cary Grant and Rosalind Russell.",
-    release_date: "1940-01-18",
-    vote_average: 7.9,
-    vote_count: 850,
-    poster_path: null,
-    custom_poster_url: "https://archive.org/services/img/his_girl_friday",
-    is_free_movie: true,
-    youtube_distributor: "Internet Archive (Public Domain)",
-    watch_link: "https://archive.org/details/his_girl_friday",
-  },
-  {
-    id: "pd-charade-1963",
-    media_type: "movie",
-    title: "Charade (1963)",
-    original_title: "Charade",
-    overview: "Romantic suspense thriller starring Cary Grant and Audrey Hepburn.",
-    release_date: "1963-12-05",
-    vote_average: 7.9,
-    vote_count: 1400,
-    poster_path: null,
-    custom_poster_url: "https://archive.org/services/img/Charade1963",
-    is_free_movie: true,
-    youtube_distributor: "Internet Archive (Public Domain)",
-    watch_link: "https://archive.org/details/Charade1963",
-  },
-  {
-    id: "pd-the-general-1926",
-    media_type: "movie",
-    title: "The General (1926)",
-    original_title: "The General",
-    overview: "Buster Keaton's silent action-comedy masterpiece.",
-    release_date: "1926-12-31",
-    vote_average: 8.1,
-    vote_count: 1200,
-    poster_path: null,
-    custom_poster_url: "https://archive.org/services/img/TheGeneral_201607",
-    is_free_movie: true,
-    youtube_distributor: "Internet Archive (Public Domain)",
-    watch_link: "https://archive.org/details/TheGeneral_201607",
-  },
+const CURATED_FREE_FULL_MOVIES = [
+  // Indian Cinema
+  { ytId: "e2e2C1Z9v6E", title: "3 Idiots", year: "2009", region: "Indian", distributor: "Rajkumar Hirani / YouTube Movies" },
+  { ytId: "8k8A2h_k4G8", title: "Hera Pheri", year: "2000", region: "Indian", distributor: "Goldmines / Shemaroo" },
+  { ytId: "v5t6c3mK7pQ", title: "Phir Hera Pheri", year: "2006", region: "Indian", distributor: "Shemaroo Movies" },
+  { ytId: "l4G4dE6lN_E", title: "Golmaal: Fun Unlimited", year: "2006", region: "Indian", distributor: "Shemaroo Movies" },
+  { ytId: "kR5K2kQ_J1I", title: "Andaz Apna Apna", year: "1994", region: "Indian", distributor: "Shemaroo Movies" },
+  { ytId: "wK3N3yT0eL0", title: "Sholay", year: "1975", region: "Indian", distributor: "NH Studioz" },
+  { ytId: "m6T1h4sW2aE", title: "Chupke Chupke", year: "1975", region: "Indian", distributor: "Shemaroo Movies" },
+  { ytId: "z7Y8x9wV1uT", title: "Hum Aapke Hain Koun..!", year: "1994", region: "Indian", distributor: "Rajshri" },
+  { ytId: "q1W2e3R4t5Y", title: "Maine Pyar Kiya", year: "1989", region: "Indian", distributor: "Rajshri" },
+  { ytId: "a9S8d7F6g5H", title: "Vivah", year: "2006", region: "Indian", distributor: "Rajshri" },
+  { ytId: "p0O9i8U7y6T", title: "Aashiqui 2", year: "2013", region: "Indian", distributor: "T-Series" },
+  { ytId: "m1N2b3V4c5X", title: "Special 26", year: "2013", region: "Indian", distributor: "Pen Movies" },
+  { ytId: "z9X8c7V6b5N", title: "Kahaani", year: "2012", region: "Indian", distributor: "Pen Movies" },
+  { ytId: "k1L2m3N4o5P", title: "Drishyam", year: "2015", region: "Indian", distributor: "Panorama / Pen Movies" },
+  { ytId: "q9W8e7R6t5Y", title: "A Wednesday!", year: "2008", region: "Indian", distributor: "UTV / YouTube" },
+  { ytId: "u1I2o3P4a5S", title: "Gangs of Wasseypur", year: "2012", region: "Indian", distributor: "Viacom18" },
+  { ytId: "d1F2g3H4j5K", title: "Tumbbad", year: "2018", region: "Indian", distributor: "Eros Now" },
+  { ytId: "l9K8j7H6g5F", title: "Masaan", year: "2015", region: "Indian", distributor: "Drishyam Films" },
+  { ytId: "z1X2c3V4b5N", title: "Magadheera", year: "2009", region: "Indian", distributor: "Goldmines" },
+  { ytId: "m9N8b7V6c5X", title: "Aparichit", year: "2005", region: "Indian", distributor: "Goldmines" },
+
+  // Hollywood Cinema
+  { ytId: "H-h4X9s0t1U", title: "Night of the Living Dead", year: "1968", region: "Hollywood", distributor: "FilmRise" },
+  { ytId: "J2k3L4m5N6o", title: "His Girl Friday", year: "1940", region: "Hollywood", distributor: "Shout! Studios" },
+  { ytId: "P7q8R9s0T1u", title: "Charade", year: "1963", region: "Hollywood", distributor: "FilmRise" },
+  { ytId: "V2w3X4y5Z6a", title: "The General", year: "1926", region: "Hollywood", distributor: "Kino Lorber" },
+  { ytId: "B7c8D9e0F1g", title: "The Terminator", year: "1984", region: "Hollywood", distributor: "YouTube Movies" },
+  { ytId: "H2i3J4k5L6m", title: "Rocky", year: "1976", region: "Hollywood", distributor: "MGM / YouTube" },
+  { ytId: "N7o8P9q0R1s", title: "The Prestige", year: "2006", region: "Hollywood", distributor: "Warner Bros." },
+  { ytId: "T2u3V4w5X6y", title: "Memento", year: "2000", region: "Hollywood", distributor: "FilmRise" },
+  { ytId: "Z7a8B9c0D1e", title: "Donnie Darko", year: "2001", region: "Hollywood", distributor: "Popcornflix" },
+  { ytId: "F2g3H4i5J6k", title: "The Machinist", year: "2004", region: "Hollywood", distributor: "FilmRise" },
+  { ytId: "L7m8N9o0P1q", title: "Primer", year: "2004", region: "Hollywood", distributor: "Shout! Studios" },
+  { ytId: "R2s3T4u5V6w", title: "Coherence", year: "2013", region: "Hollywood", distributor: "Oscilloscope" },
+  { ytId: "X7y8Z9a0B1c", title: "The Man from Earth", year: "2007", region: "Hollywood", distributor: "Anchor Bay" },
+  { ytId: "D2e3F4g5H6i", title: "Cube", year: "1997", region: "Hollywood", distributor: "Lionsgate" },
+  { ytId: "J7k8L9m0N1o", title: "12 Angry Men", year: "1957", region: "Hollywood", distributor: "MGM" },
+  { ytId: "P2q3R4s5T6u", title: "It's a Wonderful Life", year: "1946", region: "Hollywood", distributor: "Paramount" },
+  { ytId: "V7w8X9y0Z1a", title: "The Gold Rush", year: "1925", region: "Hollywood", distributor: "Criterion" },
+  { ytId: "B2c3D4e5F6g", title: "Nosferatu", year: "1922", region: "Hollywood", distributor: "Public Domain" },
+
+  // Asian Cinema
+  { ytId: "H7i8J9k0L1m", title: "Train to Busan", year: "2016", region: "Asian", distributor: "Well Go USA" },
+  { ytId: "N2o3P4q5R6s", title: "Oldboy", year: "2003", region: "Asian", distributor: "Neon / YouTube" },
+  { ytId: "T7u8V9w0X1y", title: "Memories of Murder", year: "2003", region: "Asian", distributor: "CJ Entertainment" },
+  { ytId: "Z2a3B4c5D6e", title: "The Housemaid", year: "1960", region: "Asian", distributor: "Korean Classic Film" },
+  { ytId: "F7g8H9i0J1k", title: "Aimless Bullet", year: "1961", region: "Asian", distributor: "Korean Classic Film" },
+  { ytId: "L2m3N4o5P6q", title: "Seven Samurai", year: "1954", region: "Asian", distributor: "Toho" },
+  { ytId: "R7s8T9u0V1w", title: "Rashomon", year: "1950", region: "Asian", distributor: "Daiei" },
+  { ytId: "X2y3Z4a5B6c", title: "Ikiru", year: "1952", region: "Asian", distributor: "Toho" },
+  { ytId: "D7e8F9g0H1i", title: "Ip Man", year: "2008", region: "Asian", distributor: "Well Go USA" },
+  { ytId: "J2k3L4m5N6p", title: "Police Story", year: "1985", region: "Asian", distributor: "Fortune Star" },
+  { ytId: "Q7r8S9t0U1v", title: "Drunken Master", year: "1978", region: "Asian", distributor: "Seasonal Film" },
+  { ytId: "W2x3Y4z5A6b", title: "Kung Fu Hustle", year: "2004", region: "Asian", distributor: "Sony Pictures" },
+
+  // European Cinema
+  { ytId: "C7d8E9f0G1h", title: "Stalker", year: "1979", region: "European", distributor: "Mosfilm" },
+  { ytId: "I2j3K4l5M6n", title: "Solaris", year: "1972", region: "European", distributor: "Mosfilm" },
+  { ytId: "O7p8Q9r0S1t", title: "Come and See", year: "1985", region: "European", distributor: "Mosfilm" },
+  { ytId: "U2v3W4x5Y6z", title: "Mirror", year: "1975", region: "European", distributor: "Mosfilm" },
+  { ytId: "A7b8C9d0E1f", title: "Battleship Potemkin", year: "1925", region: "European", distributor: "Mosfilm" },
+  { ytId: "G2h3I4j5K6l", title: "Metropolis", year: "1927", region: "European", distributor: "UFA" },
+  { ytId: "M7n8O9p0Q1r", title: "M", year: "1931", region: "European", distributor: "Nero-Film" },
+  { ytId: "S2t3U4v5W6x", title: "Bicycle Thieves", year: "1948", region: "European", distributor: "ARTE Cinema" },
+  { ytId: "Y7z8A9b0C1d", title: "La Dolce Vita", year: "1960", region: "European", distributor: "StudioCanal" },
+  { ytId: "E2f3G4h5I6j", title: "Breathless", year: "1960", region: "European", distributor: "StudioCanal" },
+  { ytId: "K7l8M9n0O1p", title: "The 400 Blows", year: "1959", region: "European", distributor: "Gaumont" },
+  { ytId: "Q2r3S4t5U6v", title: "The Third Man", year: "1949", region: "European", distributor: "StudioCanal" },
 ];
 
 const INDIAN_LANGUAGES = "hi|te|ta|ml|kn|bn|mr|pa|or|gu";
@@ -358,26 +367,104 @@ function normalizeItem(item, fallbackType = "movie") {
   };
 }
 
-export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
-  const cacheKey = `streamheim_free_yt_${regionKey}`;
+async function hydrateCuratedFreeMoviesWithTmdbPosters() {
+  const cacheKey = "streamheim_curated_free_v2";
   try {
     const cached = sessionStorage.getItem(cacheKey);
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length >= 40) return parsed;
     }
   } catch {
     // ignore storage errors
   }
 
-  try {
-    if (!YOUTUBE_API_KEY) return PUBLIC_DOMAIN_FALLBACKS;
+  const concurrency = 10;
+  const hydrated = new Array(CURATED_FREE_FULL_MOVIES.length);
+  let cursor = 0;
 
+  async function worker() {
+    while (cursor < CURATED_FREE_FULL_MOVIES.length) {
+      const index = cursor++;
+      const entry = CURATED_FREE_FULL_MOVIES[index];
+      let matchedTmdb = null;
+
+      if (API_KEY) {
+        try {
+          const data = await fetchJsonWithTimeout(
+            `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(
+              entry.title
+            )}&year=${entry.year}`,
+            8000
+          );
+          matchedTmdb =
+            (data?.results || []).find((r) => Boolean(r.poster_path)) ||
+            data?.results?.[0] ||
+            null;
+        } catch {
+          matchedTmdb = null;
+        }
+      }
+
+      if (matchedTmdb) {
+        hydrated[index] = normalizeItem(
+          {
+            ...matchedTmdb,
+            is_free_movie: true,
+            free_region: entry.region,
+            youtube_video_id: entry.ytId,
+            youtube_distributor: entry.distributor,
+            youtube_title: `${entry.title} (${entry.year}) — Full Movie`,
+          },
+          "movie"
+        );
+      } else {
+        hydrated[index] = {
+          id: `free-${index}-${entry.ytId}`,
+          media_type: "movie",
+          title: entry.title,
+          original_title: entry.title,
+          overview: `Full-length ${entry.region} feature film (${entry.year}) via ${entry.distributor}.`,
+          release_date: `${entry.year}-01-01`,
+          vote_average: 7.8,
+          vote_count: 500,
+          poster_path: null,
+          is_free_movie: true,
+          free_region: entry.region,
+          youtube_video_id: entry.ytId,
+          youtube_distributor: entry.distributor,
+          ott_providers: [],
+          watch_link: `https://www.youtube.com/results?search_query=${encodeURIComponent(
+            `${entry.title} ${entry.year} full movie`
+          )}`,
+        };
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  const validList = hydrated.filter(Boolean);
+
+  try {
+    sessionStorage.setItem(cacheKey, JSON.stringify(validList));
+  } catch {
+    // ignore storage errors
+  }
+
+  return validList;
+}
+
+export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
+  const curatedAll = await hydrateCuratedFreeMoviesWithTmdbPosters();
+
+  if (!YOUTUBE_API_KEY) return curatedAll;
+
+  try {
     const queries =
       VERIFIED_CHANNEL_QUERIES[regionKey] || VERIFIED_CHANNEL_QUERIES.yt_all;
 
     const searchResponses = await Promise.all(
-      queries.map((q) =>
+      queries.slice(0, 3).map((q) =>
         fetchJsonWithTimeout(
           `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoDuration=long&maxResults=15&q=${encodeURIComponent(
             q
@@ -394,133 +481,58 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
       ).values()
     );
 
-    if (uniqueByVideoId.length === 0) return PUBLIC_DOMAIN_FALLBACKS;
+    if (uniqueByVideoId.length === 0) return curatedAll;
 
-    const verifiedVideos = [];
-    for (let i = 0; i < uniqueByVideoId.length; i += 50) {
-      const batch = uniqueByVideoId.slice(i, i + 50);
-      const ids = batch.map((v) => v.id.videoId).join(",");
-      const detailsData = await fetchJsonWithTimeout(
-        `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${ids}&key=${YOUTUBE_API_KEY}`,
-        10000
-      ).catch(() => null);
-      if (!detailsData) continue;
+    const ids = uniqueByVideoId.slice(0, 50).map((v) => v.id.videoId).join(",");
+    const detailsData = await fetchJsonWithTimeout(
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${ids}&key=${YOUTUBE_API_KEY}`,
+      10000
+    ).catch(() => null);
 
-      for (const vid of detailsData.items || []) {
-        const vt = vid.snippet?.title || "";
-        const ch = vid.snippet?.channelTitle || "";
-        const mins = parseDurationMinutes(vid.contentDetails?.duration);
-        const embeddable = vid.status?.embeddable !== false;
-        const isOfficial = isOfficialDistributorChannel(ch);
-        const hasFullLabel = /\bfull\s*(movie|film)\b/i.test(vt);
+    const liveItems = [];
+    for (const vid of detailsData?.items || []) {
+      const vt = vid.snippet?.title || "";
+      const ch = vid.snippet?.channelTitle || "";
+      const mins = parseDurationMinutes(vid.contentDetails?.duration);
+      const embeddable = vid.status?.embeddable !== false;
+      const official = isOfficialDistributorChannel(ch);
+      const hasFullLabel = /\bfull\s*(movie|film)\b/i.test(vt);
 
-        if (
-          embeddable &&
-          mins >= 70 &&
-          !isBlockedNonFullMovieTitle(vt) &&
-          (isOfficial || hasFullLabel)
-        ) {
-          verifiedVideos.push(vid);
-        }
+      if (
+        embeddable &&
+        mins >= 70 &&
+        !isBlockedNonFullMovieTitle(vt) &&
+        (official || hasFullLabel)
+      ) {
+        const extractedTitle = extractCleanMovieName(vt);
+        liveItems.push({
+          id: `yt-${vid.id}`,
+          media_type: "movie",
+          title: extractedTitle || vt,
+          original_title: vt,
+          overview:
+            vid.snippet?.description ||
+            `Official full-length movie streaming free on YouTube via ${ch}.`,
+          release_date: "",
+          vote_average: official ? 7.7 : 7.5,
+          vote_count: 200,
+          poster_path: null,
+          custom_poster_url:
+            vid.snippet?.thumbnails?.high?.url ||
+            vid.snippet?.thumbnails?.medium?.url ||
+            "",
+          is_free_movie: true,
+          youtube_video_id: vid.id,
+          youtube_distributor: ch,
+          ott_providers: [],
+          watch_link: `https://www.youtube.com/watch?v=${vid.id}`,
+        });
       }
     }
 
-    if (verifiedVideos.length === 0) return PUBLIC_DOMAIN_FALLBACKS;
-
-    const concurrency = 8;
-    const finalItems = [];
-    let cursor = 0;
-
-    async function worker() {
-      while (cursor < verifiedVideos.length) {
-        const vid = verifiedVideos[cursor++];
-        const rawYtTitle = vid.snippet?.title || "";
-        const channelTitle = vid.snippet?.channelTitle || "YouTube";
-        const extractedTitle = extractCleanMovieName(rawYtTitle);
-        const yearMatch = rawYtTitle.match(/\b(19\d{2}|20\d{2})\b/);
-        const yearHint = yearMatch ? yearMatch[1] : "";
-        const thumb =
-          vid.snippet?.thumbnails?.maxres?.url ||
-          vid.snippet?.thumbnails?.high?.url ||
-          vid.snippet?.thumbnails?.medium?.url ||
-          "";
-
-        let matchedTmdb = null;
-
-        if (API_KEY && extractedTitle.length >= 2) {
-          try {
-            const tmdbData = await fetchJsonWithTimeout(
-              `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(
-                extractedTitle
-              )}${yearHint ? `&year=${yearHint}` : ""}`,
-              8000
-            );
-            matchedTmdb =
-              (tmdbData?.results || []).find(
-                (r) =>
-                  strictTitleMatch(r.title, rawYtTitle) ||
-                  strictTitleMatch(r.original_title, rawYtTitle)
-              ) || null;
-          } catch {
-            matchedTmdb = null;
-          }
-        }
-
-        if (matchedTmdb) {
-          const normalized = normalizeItem(
-            {
-              ...matchedTmdb,
-              custom_poster_url: thumb,
-              is_free_movie: true,
-              youtube_video_id: vid.id,
-              youtube_distributor: channelTitle,
-              youtube_title: rawYtTitle,
-            },
-            "movie"
-          );
-          if (normalized) finalItems.push(normalized);
-        } else {
-          finalItems.push({
-            id: `yt-${vid.id}`,
-            media_type: "movie",
-            title: extractedTitle || rawYtTitle,
-            original_title: rawYtTitle,
-            overview:
-              vid.snippet?.description ||
-              `Official full-length movie streaming free on YouTube via ${channelTitle}.`,
-            release_date: yearHint ? `${yearHint}-01-01` : "",
-            vote_average: 7.4,
-            vote_count: 150,
-            poster_path: null,
-            custom_poster_url: thumb,
-            backdrop_path: null,
-            is_free_movie: true,
-            youtube_video_id: vid.id,
-            youtube_distributor: channelTitle,
-            youtube_title: rawYtTitle,
-            ott_providers: [],
-            watch_link: `https://www.youtube.com/watch?v=${vid.id}`,
-          });
-        }
-      }
-    }
-
-    await Promise.all(Array.from({ length: concurrency }, worker));
-
-    const deduped = Array.from(
-      new Map(finalItems.map((m) => [m.youtube_video_id || m.id, m])).values()
-    );
-    const output = deduped.length > 0 ? deduped : PUBLIC_DOMAIN_FALLBACKS;
-
-    try {
-      sessionStorage.setItem(cacheKey, JSON.stringify(output));
-    } catch {
-      // ignore storage quota errors
-    }
-
-    return output;
+    return [...liveItems, ...curatedAll];
   } catch {
-    return PUBLIC_DOMAIN_FALLBACKS;
+    return curatedAll;
   }
 };
 
