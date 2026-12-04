@@ -155,6 +155,32 @@ const REGION_LANGUAGES = {
   african: ["yo", "ig", "ha", "zu", "xh", "af", "sw", "am", "ar", "fr", "en"],
 };
 
+async function fetchJsonWithTimeout(url, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`Request failed with status ${res.status}`);
+    }
+    const data = await res.json();
+    if (data && data.success === false) {
+      throw new Error(data.status_message || "API returned an error");
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function assertTmdbKey() {
+  if (!API_KEY) {
+    throw new Error(
+      "Missing VITE_TMDB_API_KEY. Add it in Vercel Environment Variables and redeploy."
+    );
+  }
+}
+
 function sanitizeTitle(raw = "") {
   return String(raw)
     .replace(/["():]/g, " ")
@@ -219,13 +245,11 @@ function parseDurationMinutes(isoDuration = "") {
   return Number(match[1] || 0) * 60 + Number(match[2] || 0);
 }
 
-async function fetchPages(urlBuilder, maxPages = 6) {
+async function fetchPages(urlBuilder, maxPages = 4) {
   const pages = Array.from({ length: maxPages }, (_, idx) => idx + 1);
   const results = await Promise.all(
     pages.map((page) =>
-      fetch(urlBuilder(page))
-        .then((r) => (r.ok ? r.json() : { results: [] }))
-        .catch(() => ({ results: [] }))
+      fetchJsonWithTimeout(urlBuilder(page), 10000).catch(() => ({ results: [] }))
     )
   );
   return results.flatMap((d) => d?.results || []);
@@ -244,7 +268,6 @@ function normalizeItem(item, fallbackType = "movie") {
   const title = item.title || item.name || "Untitled";
   const release_date = item.release_date || item.first_air_date || "";
 
-  // Extract regional OTT providers (India first, fallback to US, plus JustWatch link)
   const providerResults = item["watch/providers"]?.results || {};
   const regionProviders = providerResults.IN || providerResults.US || {};
   const flatrateProviders = [
@@ -281,13 +304,12 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
 
     const searchResponses = await Promise.all(
       queries.map((q) =>
-        fetch(
+        fetchJsonWithTimeout(
           `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoDuration=long&maxResults=12&q=${encodeURIComponent(
             q
-          )}&key=${YOUTUBE_API_KEY}`
-        )
-          .then((r) => (r.ok ? r.json() : { items: [] }))
-          .catch(() => ({ items: [] }))
+          )}&key=${YOUTUBE_API_KEY}`,
+          10000
+        ).catch(() => ({ items: [] }))
       )
     );
 
@@ -304,11 +326,11 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
     for (let i = 0; i < uniqueByVideoId.length; i += 50) {
       const batch = uniqueByVideoId.slice(i, i + 50);
       const ids = batch.map((v) => v.id.videoId).join(",");
-      const detailsRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${ids}&key=${YOUTUBE_API_KEY}`
-      );
-      if (!detailsRes.ok) continue;
-      const detailsData = await detailsRes.json();
+      const detailsData = await fetchJsonWithTimeout(
+        `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${ids}&key=${YOUTUBE_API_KEY}`,
+        10000
+      ).catch(() => null);
+      if (!detailsData) continue;
 
       for (const vid of detailsData.items || []) {
         const vt = vid.snippet?.title || "";
@@ -329,7 +351,7 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
       }
     }
 
-    const concurrency = 10;
+    const concurrency = 8;
     const finalItems = [];
     let cursor = 0;
 
@@ -344,14 +366,14 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
 
         let matchedTmdb = null;
 
-        if (extractedTitle.length >= 2) {
+        if (API_KEY && extractedTitle.length >= 2) {
           try {
-            const tmdbRes = await fetch(
+            const tmdbData = await fetchJsonWithTimeout(
               `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(
                 extractedTitle
-              )}${yearHint ? `&year=${yearHint}` : ""}`
+              )}${yearHint ? `&year=${yearHint}` : ""}`,
+              8000
             );
-            const tmdbData = tmdbRes.ok ? await tmdbRes.json() : { results: [] };
             matchedTmdb =
               (tmdbData?.results || []).find(
                 (r) =>
@@ -416,11 +438,8 @@ export const getFreeYouTubeMoviesByRegion = async (regionKey = "yt_all") => {
   }
 };
 
-/**
-- Fetches Free & Ad-Supported movies across Indian, Hollywood, Asian, and European regions
-- (with real TMDB posters + verified YouTube full movies).
- */
 export const getGuaranteedFreeMovies = async () => {
+  assertTmdbKey();
   const [indianFree, hollywoodFree, asianFree, europeanFree, ytFree] =
     await Promise.all([
       fetchPages(
@@ -463,6 +482,8 @@ export const getGuaranteedFreeMovies = async () => {
 };
 
 export const getMoviesByCategory = async (category = "all") => {
+  assertTmdbKey();
+
   if (category === "free_movies" || category === "public_domain") {
     return getGuaranteedFreeMovies();
   }
@@ -510,7 +531,7 @@ export const getMoviesByCategory = async (category = "all") => {
       fetchPages(
         (p) =>
           `${BASE_URL}/discover/tv?api_key=${API_KEY}&watch_region=IN&sort_by=popularity.desc&page=${p}`,
-        3
+        2
       ),
       fetchPages((p) => `${BASE_URL}/trending/tv/week?api_key=${API_KEY}&page=${p}`, 2),
       fetchPages((p) => `${BASE_URL}/tv/popular?api_key=${API_KEY}&page=${p}`, 2),
@@ -524,7 +545,7 @@ export const getMoviesByCategory = async (category = "all") => {
   if (category === "popular") {
     const items = await fetchPages(
       (p) => `${BASE_URL}/movie/popular?api_key=${API_KEY}&page=${p}`,
-      6
+      4
     );
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
@@ -534,7 +555,7 @@ export const getMoviesByCategory = async (category = "all") => {
     const items = await fetchPages(
       (p) =>
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=IN&with_original_language=${INDIAN_LANGUAGES}&sort_by=popularity.desc&page=${p}`,
-      6
+      4
     );
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
@@ -548,7 +569,7 @@ export const getMoviesByCategory = async (category = "all") => {
     const items = await fetchPages(
       (p) =>
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.hollywood}&with_original_language=en&sort_by=popularity.desc&page=${p}`,
-      6
+      4
     );
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
@@ -558,7 +579,7 @@ export const getMoviesByCategory = async (category = "all") => {
     const items = await fetchPages(
       (p) =>
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.asian}&sort_by=popularity.desc&page=${p}`,
-      6
+      4
     );
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
@@ -568,7 +589,7 @@ export const getMoviesByCategory = async (category = "all") => {
     const items = await fetchPages(
       (p) =>
         `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.european}&sort_by=popularity.desc&page=${p}`,
-      6
+      4
     );
     const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
     return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
@@ -576,8 +597,8 @@ export const getMoviesByCategory = async (category = "all") => {
 
   if (category === "trending") {
     const [weekItems, dayItems] = await Promise.all([
-      fetchPages((p) => `${BASE_URL}/trending/movie/week?api_key=${API_KEY}&page=${p}`, 4),
-      fetchPages((p) => `${BASE_URL}/trending/movie/day?api_key=${API_KEY}&page=${p}`, 3),
+      fetchPages((p) => `${BASE_URL}/trending/movie/week?api_key=${API_KEY}&page=${p}`, 3),
+      fetchPages((p) => `${BASE_URL}/trending/movie/day?api_key=${API_KEY}&page=${p}`, 2),
     ]);
     const normalized = [...weekItems, ...dayItems]
       .map((m) => normalizeItem(m, "movie"))
@@ -587,13 +608,14 @@ export const getMoviesByCategory = async (category = "all") => {
 
   const items = await fetchPages(
     (p) => `${BASE_URL}/movie/popular?api_key=${API_KEY}&page=${p}`,
-    6
+    4
   );
   const normalized = items.map((m) => normalizeItem(m, "movie")).filter(Boolean);
   return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
 };
 
 export const searchMovies = async (query, category = "all") => {
+  assertTmdbKey();
   const cleanQuery = query.trim().toLowerCase();
   if (!cleanQuery) return [];
 
@@ -619,7 +641,9 @@ export const searchMovies = async (query, category = "all") => {
     urls.push(`${BASE_URL}/movie/popular?api_key=${API_KEY}&page=1`);
   }
 
-  const responses = await Promise.all(urls.map((url) => fetch(url).then((r) => r.json())));
+  const responses = await Promise.all(
+    urls.map((url) => fetchJsonWithTimeout(url, 10000).catch(() => ({ results: [] })))
+  );
   const combined = responses
     .flatMap((d, idx) =>
       (d.results || []).map((item) => normalizeItem(item, idx === 1 ? "tv" : "movie"))
@@ -668,19 +692,19 @@ export const getMovieDetails = async (id, mediaType = "movie") => {
     };
   }
 
+  assertTmdbKey();
   const cleanType = mediaType === "tv" ? "tv" : "movie";
-  const response = await fetch(
-    `${BASE_URL}/${cleanType}/${id}?api_key=${API_KEY}&append_to_response=videos,credits,watch/providers`
-  );
-  const data = await response.json();
+  const data = await fetchJsonWithTimeout(
+    `${BASE_URL}/${cleanType}/${id}?api_key=${API_KEY}&append_to_response=videos,credits,watch/providers`,
+    10000
+  ).catch(() => ({ success: false }));
 
-  // Fallback: if 'movie' returned 404, retry as 'tv' (and vice versa)
   if (data.success === false) {
     const altType = cleanType === "tv" ? "movie" : "tv";
-    const altRes = await fetch(
-      `${BASE_URL}/${altType}/${id}?api_key=${API_KEY}&append_to_response=videos,credits,watch/providers`
-    );
-    const altData = await altRes.json();
+    const altData = await fetchJsonWithTimeout(
+      `${BASE_URL}/${altType}/${id}?api_key=${API_KEY}&append_to_response=videos,credits,watch/providers`,
+      10000
+    ).catch(() => null);
     return normalizeItem(altData, altType);
   }
 
@@ -688,21 +712,23 @@ export const getMovieDetails = async (id, mediaType = "movie") => {
 };
 
 export const getSeasonEpisodes = async (tvId, seasonNumber = 1) => {
-  const response = await fetch(
-    `${BASE_URL}/tv/${tvId}/season/${seasonNumber}?api_key=${API_KEY}`
-  );
-  const data = await response.json();
+  assertTmdbKey();
+  const data = await fetchJsonWithTimeout(
+    `${BASE_URL}/tv/${tvId}/season/${seasonNumber}?api_key=${API_KEY}`,
+    10000
+  ).catch(() => ({ episodes: [] }));
   return data.episodes || [];
 };
 
 export const searchTrailerOnYouTube = async (title, year, mediaType = "movie") => {
   try {
+    if (!YOUTUBE_API_KEY) return null;
     const typeHint = mediaType === "tv" ? "series official trailer" : "official trailer";
     const q = encodeURIComponent(`${title} ${year || ""} ${typeHint}`.trim());
-    const searchRes = await fetch(
-      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=3&q=${q}&key=${YOUTUBE_API_KEY}`
+    const searchData = await fetchJsonWithTimeout(
+      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=3&q=${q}&key=${YOUTUBE_API_KEY}`,
+      10000
     );
-    const searchData = await searchRes.json();
     const first = searchData.items?.[0];
     return first?.id?.videoId || null;
   } catch {
@@ -719,16 +745,18 @@ export const searchPublicDomainMp4 = async (title, year) => {
     const query = encodeURIComponent(
       `title:("${cleanTitle}")${yearClause} AND mediatype:(movies) AND format:(MPEG4)`
     );
-    const searchRes = await fetch(
-      `https://archive.org/advancedsearch.php?q=${query}&fl[]=identifier,title,year&sort[]=downloads+desc&rows=5&output=json`
+    const searchData = await fetchJsonWithTimeout(
+      `https://archive.org/advancedsearch.php?q=${query}&fl[]=identifier,title,year&sort[]=downloads+desc&rows=5&output=json`,
+      10000
     );
-    const searchData = await searchRes.json();
     const docs = searchData?.response?.docs || [];
     const matchedDoc = docs.find((d) => strictTitleMatch(cleanTitle, d.title || ""));
     if (!matchedDoc?.identifier) return null;
 
-    const metaRes = await fetch(`https://archive.org/metadata/${matchedDoc.identifier}`);
-    const metaData = await metaRes.json();
+    const metaData = await fetchJsonWithTimeout(
+      `https://archive.org/metadata/${matchedDoc.identifier}`,
+      10000
+    );
 
     const mp4Files = (metaData?.files || [])
       .filter((f) => f.name?.toLowerCase().endsWith(".mp4"))
@@ -795,21 +823,24 @@ export const searchOfficialMakerMediaOnYouTube = async (
     const sceneSuffix = isSeries ? "official clip scene" : "official scene clip";
 
     const [fullSearchRes, scenesSearchRes, playlistSearchRes] = await Promise.all([
-      fetch(
+      fetchJsonWithTimeout(
         `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${encodeURIComponent(
           `${cleanTitle} ${fullSuffix}`.trim()
-        )}&key=${YOUTUBE_API_KEY}`
-      ).then((r) => r.json()),
-      fetch(
+        )}&key=${YOUTUBE_API_KEY}`,
+        10000
+      ).catch(() => ({ items: [] })),
+      fetchJsonWithTimeout(
         `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${encodeURIComponent(
           `${cleanTitle} ${sceneSuffix}`.trim()
-        )}&key=${YOUTUBE_API_KEY}`
-      ).then((r) => r.json()),
-      fetch(
+        )}&key=${YOUTUBE_API_KEY}`,
+        10000
+      ).catch(() => ({ items: [] })),
+      fetchJsonWithTimeout(
         `https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=4&q=${encodeURIComponent(
           `${cleanTitle} ${year || ""}`.trim()
-        )}&key=${YOUTUBE_API_KEY}`
-      ).then((r) => r.json()),
+        )}&key=${YOUTUBE_API_KEY}`,
+        10000
+      ).catch(() => ({ items: [] })),
     ]);
 
     const candidateVideoIds = Array.from(
@@ -823,12 +854,12 @@ export const searchOfficialMakerMediaOnYouTube = async (
 
     let detailedVideos = [];
     if (candidateVideoIds.length > 0) {
-      const detailsRes = await fetch(
+      const detailsData = await fetchJsonWithTimeout(
         `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${candidateVideoIds.join(
           ","
-        )}&key=${YOUTUBE_API_KEY}`
-      );
-      const detailsData = await detailsRes.json();
+        )}&key=${YOUTUBE_API_KEY}`,
+        10000
+      ).catch(() => ({ items: [] }));
       detailedVideos = detailsData.items || [];
     }
 
@@ -916,12 +947,12 @@ export const searchFinalShowdownOnYouTube = async (title, year, isSeries = false
       ? `${cleanTitle} finale last scene`
       : `${cleanTitle} ${year || ""} final showdown ending scene`.trim();
 
-    const res = await fetch(
+    const data = await fetchJsonWithTimeout(
       `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${encodeURIComponent(
         queryText
-      )}&key=${YOUTUBE_API_KEY}`
+      )}&key=${YOUTUBE_API_KEY}`,
+      10000
     );
-    const data = await res.json();
     const items = data.items || [];
 
     const bestItem =
