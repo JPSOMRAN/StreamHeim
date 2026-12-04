@@ -1,12 +1,11 @@
 import MovieCard from "../Components/MovieCard";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
 import { useMovieContext } from "../context/MovieContext";
 import "../css/Home.css";
 
 const CATEGORIES = [
-
   { id: "all", label: "All" },
   { id: "free_movies", label: "Free Movies" },
   { id: "indian", label: "Indian" },
@@ -16,7 +15,6 @@ const CATEGORIES = [
   { id: "web_series", label: "Web Series" },
   { id: "popular", label: "Popular" },
   { id: "trending", label: "Trending" },
-  
 ];
 
 const REGIONAL_IDS = new Set(["indian", "hollywood", "asian", "european"]);
@@ -30,6 +28,11 @@ function Home() {
   const [movies, setMovies] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [retryTick, setRetryTick] = useState(0);
+
+  const triggerRetry = useCallback(() => {
+    setRetryTick((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     const onResetHome = () => {
@@ -45,54 +48,75 @@ function Home() {
   useEffect(() => {
     if (searchQuery.trim()) return;
 
+    let cancelled = false;
+
     const loadCategoryMovies = async () => {
       setLoading(true);
+      setError(null);
       try {
         const results = await getMoviesByCategory(activeCategory);
-        setMovies(results);
-        setError(null);
+        if (cancelled) return;
+        setMovies(Array.isArray(results) ? results : []);
       } catch (err) {
+        if (cancelled) return;
         console.error(err);
-        setError("Failed to load titles...");
+        setError(
+          err?.message ||
+            "Failed to load titles. Check your network or API configuration."
+        );
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     loadCategoryMovies();
-  }, [activeCategory, searchQuery]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCategory, searchQuery, retryTick]);
 
   useEffect(() => {
     if (!searchQuery.trim()) return;
 
+    let cancelled = false;
     const timer = setTimeout(async () => {
       setLoading(true);
+      setError(null);
       try {
         const searchResults = await searchMovies(searchQuery, activeCategory);
-        setMovies(searchResults);
-        setError(null);
+        if (cancelled) return;
+        setMovies(Array.isArray(searchResults) ? searchResults : []);
       } catch (err) {
+        if (cancelled) return;
         console.error(err);
-        setError("Failed to search titles...");
+        setError(err?.message || "Failed to search titles...");
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }, 400);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery, activeCategory]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, activeCategory, retryTick]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
     setLoading(true);
+    setError(null);
     try {
       const searchResults = await searchMovies(searchQuery, activeCategory);
-      setMovies(searchResults);
-      setError(null);
+      setMovies(Array.isArray(searchResults) ? searchResults : []);
     } catch (err) {
       console.error(err);
-      setError("Failed to search titles...");
+      setError(err?.message || "Failed to search titles...");
     } finally {
       setLoading(false);
     }
@@ -108,6 +132,7 @@ function Home() {
   const activeLabel = CATEGORIES.find((c) => c.id === activeCategory)?.label;
   const isRegional = REGIONAL_IDS.has(activeCategory);
   const trimmedQuery = searchQuery.trim();
+  const safeHistory = Array.isArray(watchHistory) ? watchHistory : [];
 
   return (
     <div className="home">
@@ -150,14 +175,14 @@ function Home() {
         ))}
       </div>
 
-      {watchHistory.length > 0 && !trimmedQuery && (
+      {safeHistory.length > 0 && !trimmedQuery && (
         <section className="history-section gloss-panel">
           <div className="section-heading-row">
             <h2>Watch History</h2>
-            <span>{watchHistory.length} watched</span>
+            <span>{safeHistory.length} watched</span>
           </div>
           <div className="history-strip">
-            {watchHistory.slice(0, 6).map((entry) => (
+            {safeHistory.slice(0, 6).map((entry) => (
               <div
                 key={`${entry.media_type}-${entry.id}`}
                 className="history-rect-card"
@@ -182,7 +207,14 @@ function Home() {
         </section>
       )}
 
-      {error && <div className="error-message">{error}</div>}
+      {error && (
+        <div className="error-message">
+          <p>{error}</p>
+          <button type="button" onClick={triggerRetry}>
+            Retry
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="loading">Loading...</div>
