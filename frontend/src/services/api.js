@@ -756,7 +756,6 @@ export const getArchiveMp4ByIdentifier = async (identifier, tmdbRuntime = null) 
     return null;
   }
 };
-
 export const searchPublicDomainMp4 = async (
   title,
   year,
@@ -766,27 +765,33 @@ export const searchPublicDomainMp4 = async (
   if (knownIdentifier) {
     return getArchiveMp4ByIdentifier(knownIdentifier, tmdbRuntime);
   }
-  const numericYear = Number(year);
-  if (!numericYear || numericYear > 1969) {
-    return null;
-  }
 
   try {
     const cleanTitle = sanitizeTitle(title);
     if (!cleanTitle) return null;
 
+    const yearClause = year ? ` AND year:(${year})` : "";
     const query = encodeURIComponent(
-      `title:("${cleanTitle}") AND year:(${numericYear}) AND mediatype:(movies) AND format:(MPEG4)`
+      `title:("${cleanTitle}")${yearClause} AND mediatype:(movies) AND format:(MPEG4)`
     );
     const searchData = await fetchJsonWithTimeout(
-      `https://archive.org/advancedsearch.php?q=${query}&fl[]=identifier,title,year&sort[]=downloads+desc&rows=5&output=json`,
+      `https://archive.org/advancedsearch.php?q=${query}&fl[]=identifier,title,year&sort[]=downloads+desc&rows=8&output=json`,
       8000
     );
     const docs = searchData?.response?.docs || [];
-    const matchedDoc = docs.find((d) => strictTitleMatch(cleanTitle, d.title || ""));
-    if (!matchedDoc?.identifier) return null;
+    const matchingDocs = docs.filter((d) =>
+      strictTitleMatch(cleanTitle, d.title || "")
+    );
 
-    return getArchiveMp4ByIdentifier(matchedDoc.identifier, tmdbRuntime);
+    for (const doc of matchingDocs) {
+      if (!doc?.identifier) continue;
+      const stream = await getArchiveMp4ByIdentifier(doc.identifier, tmdbRuntime);
+      if (stream) {
+        return stream;
+      }
+    }
+
+    return null;
   } catch {
     return null;
   }
