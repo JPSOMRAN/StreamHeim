@@ -14,9 +14,8 @@ import {
 } from "../context/MovieContext";
 import "../css/TitleDetail.css";
 
-
 const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
-const BASE_URL = "https://api.themoviedb.org/3";
+const BASE_URL = "https://api.tmdb.org/3";
 
 function getProviderUrl(providerName, title, fallbackLink) {
   const safeTitle = title || "";
@@ -42,6 +41,20 @@ function getProviderUrl(providerName, title, fallbackLink) {
   return fallbackLink || `https://www.justwatch.com/in/search?q=${encoded}`;
 }
 
+async function fetchWithTimeout(url, timeoutMs = 6000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function TitleDetail() {
   const { mediaType = "movie", id } = useParams();
   const location = useLocation();
@@ -58,9 +71,9 @@ function TitleDetail() {
     getTitleRating,
   } = useMovieContext();
 
-  const [details, setDetails] = useState(null);
+  const [details, setDetails] = useState(preloadedItem);
   const [relatedCards, setRelatedCards] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preloadedItem);
 
   const [publicStream, setPublicStream] = useState(null);
   const [selectedMp4Url, setSelectedMp4Url] = useState(null);
@@ -83,7 +96,7 @@ function TitleDetail() {
     let cancelled = false;
 
     const loadDetail = async () => {
-      setLoading(true);
+      setLoading(!preloadedItem);
       setPlayerOpen(false);
       setActiveEmbed(null);
       setPublicStream(null);
@@ -104,6 +117,7 @@ function TitleDetail() {
             preloadedItem?.youtube_distributor || data?.youtube_distributor || null,
         };
         setDetails(mergedDetails);
+        setLoading(false);
 
         if (mergedDetails.youtube_video_id) {
           setMakerMedia((prev) => ({
@@ -116,13 +130,16 @@ function TitleDetail() {
           }));
         }
 
-        if (!String(id).startsWith("yt-")) {
-          const relRes = await fetch(
-            `${BASE_URL}/${cleanType}/${id}/similar?api_key=${API_KEY}&page=1`
-          );
-          const relData = await relRes.json();
-          if (!cancelled) {
-            const picked = (relData.results || [])
+        const isSyntheticId =
+          String(id).startsWith("yt-") || String(id).startsWith("free-");
+
+        if (!isSyntheticId && API_KEY) {
+          fetchWithTimeout(
+            `${BASE_URL}/${cleanType}/${id}/similar?api_key=${API_KEY}&page=1`,
+            6000
+          ).then((relData) => {
+            if (cancelled || !relData?.results) return;
+            const picked = relData.results
               .filter((item) => item.id !== numericId)
               .slice(0, 5)
               .map((item) => ({
@@ -132,7 +149,7 @@ function TitleDetail() {
                 release_date: item.release_date || item.first_air_date || "",
               }));
             setRelatedCards(picked);
-          }
+          });
         }
 
         const title = mergedDetails?.title || mergedDetails?.name || "";
@@ -142,41 +159,51 @@ function TitleDetail() {
           )[0] || "";
 
         if (title) {
-          const [mp4, ytMaker, showdown] = await Promise.all([
-            searchPublicDomainMp4(title, year),
-            mergedDetails.youtube_video_id
-              ? Promise.resolve({
-                  fullRelease: {
-                    videoId: mergedDetails.youtube_video_id,
-                    title,
-                    distributor: mergedDetails.youtube_distributor || "YouTube",
-                  },
-                  scenes: [],
-                  playlists: [],
-                })
-              : searchOfficialMakerMediaOnYouTube(
-                  title,
-                  year,
-                  mergedDetails?.production_companies || [],
-                  cleanType === "tv"
-                ),
-            searchFinalShowdownOnYouTube(title, year, cleanType === "tv"),
-          ]);
+          searchPublicDomainMp4(title, year)
+            .then((mp4) => {
+              if (!mp4 && year) return searchPublicDomainMp4(title, "");
+              return mp4;
+            })
+            .then((mp4) => {
+              if (!cancelled && mp4) {
+                setPublicStream(mp4);
+                setSelectedMp4Url(mp4.defaultUrl);
+              }
+            });
 
-          if (!cancelled && mp4) {
-            setPublicStream(mp4);
-            setSelectedMp4Url(mp4.defaultUrl);
-          }
-          if (!cancelled && ytMaker) {
-            setMakerMedia(ytMaker);
-          }
-          if (!cancelled && showdown) {
-            setFinalScene(showdown);
-          }
+          const ytPromise = mergedDetails.youtube_video_id
+            ? Promise.resolve({
+                fullRelease: {
+                  videoId: mergedDetails.youtube_video_id,
+                  title,
+                  distributor: mergedDetails.youtube_distributor || "YouTube",
+                },
+                scenes: [],
+                playlists: [],
+              })
+            : searchOfficialMakerMediaOnYouTube(
+                title,
+                year,
+                mergedDetails?.production_companies || [],
+                cleanType === "tv"
+              );
+
+          ytPromise.then((ytMaker) => {
+            if (!cancelled && ytMaker) {
+              setMakerMedia(ytMaker);
+            }
+          });
+
+          searchFinalShowdownOnYouTube(title, year, cleanType === "tv").then(
+            (showdown) => {
+              if (!cancelled && showdown) {
+                setFinalScene(showdown);
+              }
+            }
+          );
         }
       } catch (err) {
         console.error(err);
-      } finally {
         if (!cancelled) setLoading(false);
       }
     };
@@ -186,7 +213,7 @@ function TitleDetail() {
     return () => {
       cancelled = true;
     };
-  }, [id, cleanType, numericId]);
+  }, [id, cleanType, numericId, preloadedItem]);
 
   if (loading || !details) {
     return (
@@ -242,7 +269,6 @@ function TitleDetail() {
   const resolvedFinalSceneId =
     finalScene?.videoId || makerMedia.scenes?.[0]?.videoId || null;
 
-  // Build exact OTT list for the "Free Movie: N/A — Watch on ..." notice
   const paidOttNames = Array.from(
     new Set(
       [...subscriptionProviders, ...rentProviders].map((p) => p.provider_name)
@@ -588,7 +614,6 @@ function TitleDetail() {
             </div>
           )}
 
-          {/* Where to Watch: Disney+ Hotstar, Amazon Prime Video, Netflix, Free OTT, JustWatch */}
           <div className="ott-bar-box">
             <span className="tier-label">
               {hasFreeFullMovie
@@ -690,7 +715,6 @@ function TitleDetail() {
             </div>
           </div>
 
-          {/* 5-Tier Color-Coded Rating Bar */}
           <div className="tier-rating-box">
             <span className="tier-label">Rate This Title:</span>
             <div className="tier-buttons">
@@ -709,7 +733,6 @@ function TitleDetail() {
             </div>
           </div>
 
-          {/* Official Maker / Distributor Scenes & Clips */}
           {makerMedia.scenes.length > 0 && (
             <div className="maker-media-section">
               <h3>Official Scenes &amp; Clips</h3>
@@ -733,7 +756,6 @@ function TitleDetail() {
             </div>
           )}
 
-          {/* Official Maker / Distributor Playlists */}
           {makerMedia.playlists.length > 0 && (
             <div className="maker-media-section">
               <h3>Official Maker &amp; Distributor Playlists</h3>
@@ -781,7 +803,6 @@ function TitleDetail() {
         </div>
       </div>
 
-      {/* Bottom 4–6 Small Rectangular Related Cards */}
       {relatedCards.length > 0 && (
         <section className="related-strip-section">
           <h2>Related {isSeries ? "Series" : "Movies"}</h2>
@@ -790,7 +811,11 @@ function TitleDetail() {
               <div
                 key={`${rel.media_type}-${rel.id}`}
                 className="related-rect-card gloss-card"
-                onClick={() => navigate(`/title/${rel.media_type}/${rel.id}`)}
+                onClick={() =>
+                  navigate(`/title/${rel.media_type}/${rel.id}`, {
+                    state: { item: rel },
+                  })
+                }
               >
                 <img
                   src={
@@ -815,7 +840,6 @@ function TitleDetail() {
         </section>
       )}
     </div>
-    
   );
 }
 
