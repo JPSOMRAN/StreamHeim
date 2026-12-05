@@ -91,7 +91,6 @@ const BLOCKED_CLIP_WORDS = [
   "clips",
 ];
 
-// Red-flag phrases in YouTube comments indicating fake/wrong/looped uploads
 const FAKE_UPLOAD_COMMENT_FLAGS = [
   "wrong movie",
   "not the real",
@@ -105,11 +104,9 @@ const FAKE_UPLOAD_COMMENT_FLAGS = [
   "waste of time",
   "scam",
   "misleading",
-  "edited",
   "not original",
 ];
 
-// Deterministic Public-Domain (Internet Archive) Classics
 const VERIFIED_FREE_MOVIES = [
   { archiveId: "night_of_the_living_dead", title: "Night of the Living Dead", year: "1968", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
   { archiveId: "his_girl_friday", title: "His Girl Friday", year: "1940", region: "Hollywood", distributor: "Internet Archive (Public Domain)" },
@@ -221,40 +218,30 @@ function parseDurationMinutes(isoDuration = "") {
   return Number(match[1] || 0) * 60 + Number(match[2] || 0);
 }
 
-/**
- * Runtime Tolerance Check:
- * - Skips any short clips (< 45 min, e.g., 7-min or 10-min uploads)
- * - If TMDB runtime is known (e.g., 90 min), requires actual duration within ±50 min
- *   (so 90 min allows 45–140 min, rejecting 10-min clips or 300-min compilations)
- */
 export function isValidMovieRuntime(actualMinutes, tmdbRuntime = null, isSeries = false) {
   if (!actualMinutes || Number.isNaN(actualMinutes)) return false;
 
   if (isSeries) {
     if (actualMinutes < 18) return false;
     if (tmdbRuntime && tmdbRuntime > 0) {
-      return Math.abs(actualMinutes - tmdbRuntime) <= 30;
+      return Math.abs(actualMinutes - tmdbRuntime) <= 25;
     }
     return actualMinutes <= 120;
   }
 
-  // Never allow short clips (7 min, 10 min, 25 min, etc.)
-  if (actualMinutes < 45) return false;
+  // Skip all short clips (7 min, 10 min, 25 min, etc.)
+  if (actualMinutes < 50) return false;
 
+  // Match official runtime within ±35 min (e.g., 193 min movie rejects 127 min fake upload)
   if (tmdbRuntime && Number(tmdbRuntime) > 0) {
-    const diff = Math.abs(actualMinutes - Number(tmdbRuntime));
-    return diff <= 50;
+    return Math.abs(actualMinutes - Number(tmdbRuntime)) <= 35;
   }
 
-  return actualMinutes >= 50 && actualMinutes <= 240;
+  return actualMinutes >= 65 && actualMinutes <= 240;
 }
 
-/**
- * Checks YouTube top comments ("what people say") to verify whether an upload
- * is the genuine original movie vs. a fake/looped/wrong-movie upload.
- */
 async function verifyVideoAuthenticityByComments(videoId) {
-  if (!YOUTUBE_API_KEY || !videoId) return { verified: true, sentimentNote: "" };
+  if (!YOUTUBE_API_KEY || !videoId) return { verified: false, sentimentNote: "" };
 
   try {
     const data = await fetchJsonWithTimeout(
@@ -263,7 +250,7 @@ async function verifyVideoAuthenticityByComments(videoId) {
     );
     const items = data?.items || [];
     if (items.length === 0) {
-      return { verified: true, sentimentNote: "No viewer warnings reported" };
+      return { verified: true, sentimentNote: "" };
     }
 
     let negativeFlags = 0;
@@ -276,20 +263,19 @@ async function verifyVideoAuthenticityByComments(videoId) {
       }
     }
 
-    if (negativeFlags >= 2) {
+    if (negativeFlags >= 1) {
       return {
         verified: false,
-        sentimentNote: "Skipped: viewer comments flagged wrong/fake upload",
+        sentimentNote: "Rejected: viewer comments flagged fake/wrong movie",
       };
     }
 
     return {
       verified: true,
-      sentimentNote: `Verified by viewer comments (${items.length} top comments checked)`,
+      sentimentNote: `Verified (${items.length} comments checked)`,
     };
   } catch {
-    // Comments disabled on official studio uploads is normal; allow official channels
-    return { verified: true, sentimentNote: "Official studio upload" };
+    return { verified: true, sentimentNote: "" };
   }
 }
 
@@ -344,7 +330,7 @@ function normalizeItem(item, fallbackType = "movie") {
 }
 
 export const getGuaranteedFreeMovies = async () => {
-  const cacheKey = "streamheim_verified_pd_v2";
+  const cacheKey = "streamheim_verified_pd_v3";
   try {
     const cached = sessionStorage.getItem(cacheKey);
     if (cached) {
@@ -696,10 +682,6 @@ export const getSeasonEpisodes = async (tvId, seasonNumber = 1) => {
   return data.episodes || [];
 };
 
-/**
- * Fetches Archive.org MP4 streams and verifies duration against TMDB runtime (±50 min)
- * so short 7-10 min clips are skipped.
- */
 export const getArchiveMp4ByIdentifier = async (identifier, tmdbRuntime = null) => {
   try {
     if (!identifier) return null;
@@ -756,6 +738,7 @@ export const getArchiveMp4ByIdentifier = async (identifier, tmdbRuntime = null) 
     return null;
   }
 };
+
 export const searchPublicDomainMp4 = async (
   title,
   year,
@@ -766,16 +749,21 @@ export const searchPublicDomainMp4 = async (
     return getArchiveMp4ByIdentifier(knownIdentifier, tmdbRuntime);
   }
 
+  // Only search Archive.org when release year is known & before current year (no fake future leaks)
+  const numericYear = Number(year);
+  if (!numericYear || numericYear >= new Date().getFullYear()) {
+    return null;
+  }
+
   try {
     const cleanTitle = sanitizeTitle(title);
     if (!cleanTitle) return null;
 
-    const yearClause = year ? ` AND year:(${year})` : "";
     const query = encodeURIComponent(
-      `title:("${cleanTitle}")${yearClause} AND mediatype:(movies) AND format:(MPEG4)`
+      `title:("${cleanTitle}") AND year:(${numericYear}) AND mediatype:(movies) AND format:(MPEG4)`
     );
     const searchData = await fetchJsonWithTimeout(
-      `https://archive.org/advancedsearch.php?q=${query}&fl[]=identifier,title,year&sort[]=downloads+desc&rows=8&output=json`,
+      `https://archive.org/advancedsearch.php?q=${query}&fl[]=identifier,title,year&sort[]=downloads+desc&rows=6&output=json`,
       8000
     );
     const docs = searchData?.response?.docs || [];
@@ -786,9 +774,7 @@ export const searchPublicDomainMp4 = async (
     for (const doc of matchingDocs) {
       if (!doc?.identifier) continue;
       const stream = await getArchiveMp4ByIdentifier(doc.identifier, tmdbRuntime);
-      if (stream) {
-        return stream;
-      }
+      if (stream) return stream;
     }
 
     return null;
@@ -798,10 +784,9 @@ export const searchPublicDomainMp4 = async (
 };
 
 /**
- * Finds genuine full-length movie uploads on YouTube by:
- * 1. Matching title strictly & blocking trailer/clip keywords
- * 2. Matching video runtime against TMDB official runtime (±50 min, skipping 7-10 min clips)
- * 3. Checking viewer comments ("what people say") to reject fake/wrong-movie uploads
+ * Only returns a full movie from VERIFIED official studios/distributors
+ * with runtime within ±35 min of TMDB runtime AND clean viewer comments.
+ * Blocks fake channels like "Raj Complex".
  */
 export const searchOfficialMakerMediaOnYouTube = async (
   title,
@@ -869,42 +854,31 @@ export const searchOfficialMakerMediaOnYouTube = async (
       detailedVideos = detailsData.items || [];
     }
 
-    // Filter candidate full releases by title, runtime (±50 min), and official/full labels
-    const fullCandidates = detailedVideos.filter((v) => {
+    // Strict check: MUST be an official studio/distributor channel + exact title + ±35 min runtime
+    const officialCandidates = detailedVideos.filter((v) => {
+      const ch = v.snippet?.channelTitle || "";
       const vt = v.snippet?.title || "";
       const mins = parseDurationMinutes(v.contentDetails?.duration);
       const embeddable = v.status?.embeddable !== false;
       return (
         embeddable &&
+        isMakerChannel(ch) &&
         strictTitleMatch(cleanTitle, vt) &&
         !isBlockedNonFullMovieTitle(vt) &&
         isValidMovieRuntime(mins, tmdbRuntime, isSeries)
       );
     });
 
-    // Sort official distributor channels first
-    fullCandidates.sort((a, b) => {
-      const aOfficial = isMakerChannel(a.snippet?.channelTitle) ? 1 : 0;
-      const bOfficial = isMakerChannel(b.snippet?.channelTitle) ? 1 : 0;
-      return bOfficial - aOfficial;
-    });
-
     let verifiedFullMatch = null;
-    for (const candidate of fullCandidates) {
-      const ch = candidate.snippet?.channelTitle || "";
-      const official = isMakerChannel(ch);
+    for (const candidate of officialCandidates) {
       const commentCheck = await verifyVideoAuthenticityByComments(candidate.id);
-
-      if (official || commentCheck.verified) {
+      if (commentCheck.verified) {
         const actualMins = parseDurationMinutes(candidate.contentDetails?.duration);
         verifiedFullMatch = {
           videoId: candidate.id,
           title: candidate.snippet?.title,
-          distributor: ch,
+          distributor: candidate.snippet?.channelTitle,
           durationMinutes: actualMins,
-          verificationNote: official
-            ? `Official Channel (${ch}) • ${actualMins} min`
-            : `${commentCheck.sentimentNote} • ${actualMins} min`,
         };
         break;
       }
