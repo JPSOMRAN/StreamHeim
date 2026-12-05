@@ -29,14 +29,15 @@ function Home() {
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [trendingRow, setTrendingRow] = useState([]);
   const [indianRow, setIndianRow] = useState([]);
+  const [quickSearch, setQuickSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth <= 640 : false
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1280
   );
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 640);
+    const handleResize = () => setViewportWidth(window.innerWidth);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
@@ -58,8 +59,8 @@ function Home() {
 
         setFeaturedList(safeTrending.slice(0, 5));
         setFeaturedIndex(0);
-        setTrendingRow(safeTrending.slice(0, 8));
-        setIndianRow(safeIndian.slice(0, 8));
+        setTrendingRow(safeTrending.slice(0, 12));
+        setIndianRow(safeIndian.slice(0, 12));
       } catch (err) {
         console.error(err);
       } finally {
@@ -78,7 +79,9 @@ function Home() {
   const heroType = heroItem ? detectMediaType(heroItem, "movie") : "movie";
   const safeHistory = Array.isArray(watchHistory) ? watchHistory : [];
 
-  const visibleCount = isMobile ? 3 : 6;
+  // Mobile: 3 pills + More; Tablet: 5 pills + More; Desktop: 7 pills + More
+  const visibleCount =
+    viewportWidth <= 640 ? 3 : viewportWidth <= 1024 ? 5 : 7;
   const primaryGenres = HOME_GENRES.slice(0, visibleCount);
   const moreGenres = HOME_GENRES.slice(visibleCount);
 
@@ -98,8 +101,28 @@ function Home() {
     );
   };
 
+  const handleQuickSearchSubmit = (e) => {
+    e.preventDefault();
+    const q = quickSearch.trim();
+    navigate(q ? `/libraries?q=${encodeURIComponent(q)}` : "/libraries");
+  };
+
   return (
     <div className="home">
+      {/* Top Search Bar matching Desktop/Tablet/Mobile mockups */}
+      <form onSubmit={handleQuickSearchSubmit} className="search-form gloss-panel">
+        <input
+          type="text"
+          placeholder="Search movies, series, shows..."
+          className="search-input"
+          value={quickSearch}
+          onChange={(e) => setQuickSearch(e.target.value)}
+        />
+        <button type="submit" className="search-btn">
+          Search
+        </button>
+      </form>
+
       {/* Featured Showcase Hero */}
       {heroItem && (
         <section
@@ -107,7 +130,7 @@ function Home() {
           style={{
             backgroundImage:
               heroItem.backdrop_path || heroItem.poster_path
-                ? `linear-gradient(180deg, rgba(11,13,19,0.22) 0%, rgba(11,13,19,0.92) 100%), url(https://image.tmdb.org/t/p/w1280${
+                ? `linear-gradient(90deg, rgba(13,17,23,0.92) 0%, rgba(13,17,23,0.52) 55%, rgba(13,17,23,0.22) 100%), url(https://image.tmdb.org/t/p/w1280${
                     heroItem.backdrop_path || heroItem.poster_path
                   })`
                 : undefined,
@@ -123,7 +146,7 @@ function Home() {
             <div className="home-hero-actions">
               <button
                 type="button"
-                className="search-btn"
+                className="hero-play-btn"
                 onClick={() => handleOpenItem(heroItem, heroType)}
               >
                 ▶ Play
@@ -140,7 +163,7 @@ function Home() {
                 className="category-pill"
                 onClick={() => navigate("/libraries")}
               >
-                Open Libraries →
+                Libraries →
               </button>
             </div>
           </div>
@@ -200,11 +223,11 @@ function Home() {
         )}
       </div>
 
-      {/* 1-Row Watch History (2 cards side-by-side, "..." truncation, "−" remove) */}
+      {/* 1-Row Continue Watching / Watch History (2 cards side-by-side, "..." truncation, "−" remove) */}
       {safeHistory.length > 0 && (
         <section className="history-section gloss-panel">
           <div className="section-heading-row">
-            <h2>Watch History</h2>
+            <h2>Continue Watching</h2>
             <span>{safeHistory.length} watched</span>
           </div>
           <div className="history-strip">
@@ -245,7 +268,7 @@ function Home() {
         </section>
       )}
 
-      {/* Trending Spotlight Row */}
+      {/* Trending Now Grid (6 cols desktop, 4 cols tablet, 2 cols mobile — zero horizontal bleed) */}
       <div className="section-heading-row">
         <h2>Trending Now</h2>
         <button
@@ -274,7 +297,7 @@ function Home() {
         </div>
       )}
 
-      {/* Indian Cinema Spotlight Row */}
+      {/* Indian Cinema Grid */}
       {!loading && indianRow.length > 0 && (
         <>
           <div className="section-heading-row" style={{ marginTop: "24px" }}>

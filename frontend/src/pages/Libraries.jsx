@@ -38,21 +38,23 @@ function Libraries() {
   const { watchHistory, removeFromWatchHistory } = useMovieContext();
 
   const urlCategory = searchParams.get("category") || "all";
-  const [searchQuery, setSearchQuery] = useState("");
+  const urlQuery = searchParams.get("q") || "";
+
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [movies, setMovies] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [retryTick, setRetryTick] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth <= 640 : false
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1280
   );
 
   const activeCategory = selectedCategory || urlCategory;
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 640);
+    const handleResize = () => setViewportWidth(window.innerWidth);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
@@ -167,7 +169,8 @@ function Libraries() {
     });
   };
 
-  const visibleCount = isMobile ? 3 : 6;
+  const visibleCount =
+    viewportWidth <= 640 ? 3 : viewportWidth <= 1024 ? 5 : 7;
   const primaryCategories = LIBRARY_CATEGORIES.slice(0, visibleCount);
   const moreCategories = LIBRARY_CATEGORIES.slice(visibleCount);
   const activeInMore = moreCategories.find((c) => c.id === activeCategory);
@@ -187,7 +190,7 @@ function Libraries() {
           placeholder={
             isRegional
               ? `Search ${activeLabel} movies & series...`
-              : "Search movies & web series..."
+              : "Search movies, series, shows..."
           }
           className="search-input"
           value={searchQuery}
@@ -198,7 +201,12 @@ function Libraries() {
         </button>
       </form>
 
-      {/* Row 1: Single Filter Row with All, Free Movies, Indian + Genres + More */}
+      <div className="section-heading-row">
+        <h2>Libraries</h2>
+        <span>{activeLabel || "All"}</span>
+      </div>
+
+      {/* Single Filter Row: All, Free Movies, Indian + Genres + More */}
       <div className="filter-bar-wrapper">
         <div className="category-tabs">
           {primaryCategories.map((cat) => (
@@ -247,7 +255,7 @@ function Libraries() {
         )}
       </div>
 
-      {/* Row 2: Strictly 1 Row of Watch History (2 cards, "..." truncation, "−" remove) */}
+      {/* 1-Row Watch History (2 cards side-by-side, "..." truncation, "−" remove) */}
       {safeHistory.length > 0 && !trimmedQuery && (
         <section className="history-section gloss-panel">
           <div className="section-heading-row">
