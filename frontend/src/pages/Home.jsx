@@ -15,13 +15,19 @@ const CATEGORIES = [
   { id: "web_series", label: "Web Series" },
   { id: "popular", label: "Popular" },
   { id: "trending", label: "Trending" },
+  { id: "jiohotstar", label: "JioHotstar" },
+  { id: "prime", label: "Prime Video" },
+  { id: "netflix", label: "Netflix" },
+  { id: "zee5", label: "ZEE5" },
+  { id: "sonyliv", label: "SonyLIV" },
+  { id: "mxplayer", label: "MX Player" },
 ];
 
 const REGIONAL_IDS = new Set(["indian", "hollywood", "asian", "european"]);
 
 function Home() {
   const navigate = useNavigate();
-  const { watchHistory } = useMovieContext();
+  const { watchHistory, removeFromWatchHistory } = useMovieContext();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
@@ -29,6 +35,16 @@ function Home() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [retryTick, setRetryTick] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth <= 640 : false
+  );
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= 640);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const triggerRetry = useCallback(() => {
     setRetryTick((prev) => prev + 1);
@@ -38,6 +54,7 @@ function Home() {
     const onResetHome = () => {
       setSearchQuery("");
       setActiveCategory("all");
+      setMoreOpen(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
@@ -122,6 +139,14 @@ function Home() {
     }
   };
 
+  const handleSelectCategory = (catId) => {
+    setActiveCategory(catId);
+    setMoreOpen(false);
+    if (!REGIONAL_IDS.has(catId)) {
+      setSearchQuery("");
+    }
+  };
+
   const openDetailPage = (item, fallbackType) => {
     const resolvedType = detectMediaType(item, fallbackType);
     navigate(`/title/${resolvedType}/${item.id}`, {
@@ -129,13 +154,22 @@ function Home() {
     });
   };
 
+  // Phone: 3 primary pills + "More"; Tablet/Desktop: 5 primary pills + "More" (always 1 row)
+  const visibleCount = isMobile ? 3 : 5;
+  const primaryCategories = CATEGORIES.slice(0, visibleCount);
+  const moreCategories = CATEGORIES.slice(visibleCount);
+  const activeInMore = moreCategories.find((c) => c.id === activeCategory);
+
   const activeLabel = CATEGORIES.find((c) => c.id === activeCategory)?.label;
   const isRegional = REGIONAL_IDS.has(activeCategory);
   const trimmedQuery = searchQuery.trim();
   const safeHistory = Array.isArray(watchHistory) ? watchHistory : [];
 
   return (
-    <div className="home">
+    <div
+      className="home"
+      style={{ maxWidth: "100vw", overflowX: "hidden", boxSizing: "border-box" }}
+    >
       <form onSubmit={handleSearch} className="search-form gloss-panel">
         <input
           type="text"
@@ -153,40 +187,112 @@ function Home() {
         </button>
       </form>
 
-      <div className="category-tabs">
-        {CATEGORIES.map((cat) => (
+      {/* Row 1: Single Filter Row with 3 primary filters + "More" on phone */}
+      <div style={{ position: "relative", maxWidth: "100%" }}>
+        <div
+          className="category-tabs"
+          style={{
+            display: "flex",
+            flexWrap: "nowrap",
+            alignItems: "center",
+            gap: "8px",
+            overflowX: "auto",
+            scrollbarWidth: "none",
+            maxWidth: "100%",
+          }}
+        >
+          {primaryCategories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}
+              className={`category-pill ${
+                activeCategory === cat.id &&
+                (!trimmedQuery || REGIONAL_IDS.has(cat.id))
+                  ? "active"
+                  : ""
+              }`}
+              onClick={() => handleSelectCategory(cat.id)}
+            >
+              {cat.label}
+            </button>
+          ))}
+
           <button
-            key={cat.id}
             type="button"
-            className={`category-pill ${
-              activeCategory === cat.id && (!trimmedQuery || REGIONAL_IDS.has(cat.id))
-                ? "active"
-                : ""
-            }`}
-            onClick={() => {
-              setActiveCategory(cat.id);
-              if (!REGIONAL_IDS.has(cat.id)) {
-                setSearchQuery("");
-              }
+            style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}
+            className={`category-pill ${activeInMore ? "active" : ""}`}
+            onClick={() => setMoreOpen((prev) => !prev)}
+            aria-expanded={moreOpen}
+          >
+            {activeInMore ? `${activeInMore.label} ▾` : `More ${moreOpen ? "▴" : "▾"}`}
+          </button>
+        </div>
+
+        {moreOpen && (
+          <div
+            className="gloss-panel"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginTop: "8px",
+              padding: "10px",
+              borderRadius: "14px",
+              maxWidth: "100%",
+              boxSizing: "border-box",
             }}
           >
-            {cat.label}
-          </button>
-        ))}
+            {moreCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className={`category-pill ${
+                  activeCategory === cat.id ? "active" : ""
+                }`}
+                onClick={() => handleSelectCategory(cat.id)}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
+      {/* Row 2: Strictly 1 Row of Watch History (2 cards side-by-side, "..." truncation, "−" remove) */}
       {safeHistory.length > 0 && !trimmedQuery && (
-        <section className="history-section gloss-panel">
+        <section
+          className="history-section gloss-panel"
+          style={{ maxWidth: "100%", overflow: "hidden", boxSizing: "border-box" }}
+        >
           <div className="section-heading-row">
             <h2>Watch History</h2>
             <span>{safeHistory.length} watched</span>
           </div>
-          <div className="history-strip">
-            {safeHistory.slice(0, 6).map((entry) => (
+          <div
+            className="history-strip"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: "10px",
+              width: "100%",
+              maxWidth: "100%",
+            }}
+          >
+            {safeHistory.slice(0, 2).map((entry) => (
               <div
                 key={`${entry.media_type}-${entry.id}`}
                 className="history-rect-card"
                 onClick={() => openDetailPage(entry, entry.media_type)}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  minWidth: 0,
+                  overflow: "hidden",
+                  position: "relative",
+                  paddingRight: "32px",
+                }}
               >
                 <img
                   src={
@@ -196,11 +302,65 @@ function Home() {
                         "https://via.placeholder.com/300x180?text=StreamHeim"
                   }
                   alt={entry.title}
+                  style={{ flex: "0 0 auto" }}
                 />
-                <div className="history-rect-info">
-                  <strong>{entry.title}</strong>
-                  <span>{entry.media_type === "tv" ? "Series" : "Movie"}</span>
+                <div
+                  className="history-rect-info"
+                  style={{ minWidth: 0, flex: 1, overflow: "hidden" }}
+                >
+                  <strong
+                    title={entry.title}
+                    style={{
+                      display: "block",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {entry.title}
+                  </strong>
+                  <span
+                    style={{
+                      display: "block",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {entry.media_type === "tv" ? "Series" : "Movie"}
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  aria-label={`Remove ${entry.title} from watch history`}
+                  title="Remove from Watch History"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeFromWatchHistory(entry.id, entry.media_type);
+                  }}
+                  style={{
+                    position: "absolute",
+                    right: "6px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    width: "22px",
+                    height: "22px",
+                    borderRadius: "999px",
+                    border: "1px solid rgba(255, 255, 255, 0.25)",
+                    background: "rgba(220, 38, 38, 0.88)",
+                    color: "#fff",
+                    fontSize: "15px",
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                >
+                  −
+                </button>
               </div>
             ))}
           </div>
