@@ -189,6 +189,16 @@ function sanitizeTitle(raw = "") {
     .trim();
 }
 
+function cleanYouTubeMovieTitle(raw = "") {
+  return String(raw)
+    .split("|")[0]
+    .replace(/\(?\s*full\s*movie\s*\)?/gi, "")
+    .replace(/\(?\s*hindi\s*dubbed\s*\)?/gi, "")
+    .replace(/\(?\s*(4k|hd|1080p|720p)\s*\)?/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function normalizeForMatch(raw = "") {
   return String(raw)
     .toLowerCase()
@@ -328,8 +338,129 @@ function normalizeItem(item, fallbackType = "movie") {
   };
 }
 
+async function fetchOfficialYouTubeFreeMovies() {
+  if (!YOUTUBE_API_KEY) return [];
+
+  const queries = [
+    "Shemaroo full movie",
+    "Goldmines full hindi dubbed movie",
+    "Rajshri full movie",
+  ];
+
+  const searchResponses = await Promise.all(
+    queries.map((q) =>
+      fetchJsonWithTimeout(
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoDuration=long&maxResults=8&q=${encodeURIComponent(
+          q
+        )}&key=${YOUTUBE_API_KEY}`,
+        8000
+      ).catch(() => ({ items: [] }))
+    )
+  );
+
+  const rawItems = searchResponses.flatMap((res) => res?.items || []);
+  const uniqueByVideoId = Array.from(
+    new Map(
+      rawItems
+        .filter((item) => item?.id?.videoId)
+        .map((item) => [item.id.videoId, item])
+    ).values()
+  );
+
+  const officialItems = uniqueByVideoId.filter((item) => {
+    const channel = (item.snippet?.channelTitle || "").toLowerCase();
+    const vidTitle = item.snippet?.title || "";
+    const isOfficial = OFFICIAL_DISTRIBUTOR_KEYWORDS.some((kw) =>
+      channel.includes(kw)
+    );
+    return isOfficial && !isBlockedNonFullMovieTitle(vidTitle);
+  });
+
+  const videoIds = officialItems.map((i) => i.id.videoId).slice(0, 18);
+  if (videoIds.length === 0) return [];
+
+  const detailsData = await fetchJsonWithTimeout(
+    `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id=${videoIds.join(
+      ","
+    )}&key=${YOUTUBE_API_KEY}`,
+    8000
+  ).catch(() => ({ items: [] }));
+
+  const validVideos = (detailsData?.items || []).filter((v) => {
+    const mins = parseDurationMinutes(v.contentDetails?.duration);
+    return v.status?.embeddable !== false && mins >= 65 && mins <= 240;
+  });
+
+  const enriched = await Promise.all(
+    validVideos.map(async (v) => {
+      const rawVidTitle = v.snippet?.title || "Full Movie";
+      const cleanName = cleanYouTubeMovieTitle(rawVidTitle) || rawVidTitle;
+      const ytThumb =
+        v.snippet?.thumbnails?.maxres?.url ||
+        v.snippet?.thumbnails?.high?.url ||
+        v.snippet?.thumbnails?.medium?.url ||
+        `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
+
+      let matchedTmdb = null;
+      if (API_KEY && cleanName.length >= 2) {
+        try {
+          const tmdbRes = await fetchJsonWithTimeout(
+            `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(
+              cleanName
+            )}`,
+            5000
+          );
+          matchedTmdb =
+            (tmdbRes?.results || []).find(
+              (r) =>
+                Boolean(r.poster_path) && strictTitleMatch(r.title, cleanName)
+            ) || null;
+        } catch {
+          matchedTmdb = null;
+        }
+      }
+
+      if (matchedTmdb) {
+        return normalizeItem(
+          {
+            ...matchedTmdb,
+            custom_poster_url: ytThumb,
+            is_free_movie: true,
+            youtube_video_id: v.id,
+            youtube_distributor: v.snippet?.channelTitle || "YouTube Official",
+          },
+          "movie"
+        );
+      }
+
+      const pubYear = (v.snippet?.publishedAt || "2024").slice(0, 4);
+      return {
+        id: `yt-${v.id}`,
+        media_type: "movie",
+        title: cleanName,
+        original_title: rawVidTitle,
+        overview:
+          v.snippet?.description ||
+          `Official full movie stream via ${v.snippet?.channelTitle || "YouTube"}.`,
+        release_date: `${pubYear}-01-01`,
+        vote_average: 7.5,
+        vote_count: 500,
+        poster_path: null,
+        custom_poster_url: ytThumb,
+        is_free_movie: true,
+        youtube_video_id: v.id,
+        youtube_distributor: v.snippet?.channelTitle || "YouTube Official",
+        ott_providers: [],
+        watch_link: `https://www.youtube.com/watch?v=${v.id}`,
+      };
+    })
+  );
+
+  return enriched.filter(Boolean);
+}
+
 export const getGuaranteedFreeMovies = async () => {
-  const cacheKey = "streamheim_verified_pd_v3";
+  const cacheKey = "streamheim_verified_pd_v4";
   try {
     const cached = sessionStorage.getItem(cacheKey);
     if (cached) {
@@ -340,62 +471,76 @@ export const getGuaranteedFreeMovies = async () => {
     // ignore storage errors
   }
 
-  const results = await Promise.all(
-    VERIFIED_FREE_MOVIES.map(async (entry, idx) => {
-      let matchedTmdb = null;
-      if (API_KEY) {
-        try {
-          const data = await fetchJsonWithTimeout(
-            `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(
-              entry.title
-            )}&year=${entry.year}`,
-            6000
-          );
-          matchedTmdb =
-            (data?.results || []).find((r) => Boolean(r.poster_path)) ||
-            data?.results?.[0] ||
-            null;
-        } catch {
-          matchedTmdb = null;
+  const [ytOfficialMovies, publicDomainMovies] = await Promise.all([
+    fetchOfficialYouTubeFreeMovies().catch(() => []),
+    Promise.all(
+      VERIFIED_FREE_MOVIES.map(async (entry, idx) => {
+        const archivePoster = `https://archive.org/services/img/${entry.archiveId}`;
+        let matchedTmdb = null;
+        if (API_KEY) {
+          try {
+            const data = await fetchJsonWithTimeout(
+              `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(
+                entry.title
+              )}&year=${entry.year}`,
+              5000
+            );
+            matchedTmdb =
+              (data?.results || []).find((r) => Boolean(r.poster_path)) ||
+              data?.results?.[0] ||
+              null;
+          } catch {
+            matchedTmdb = null;
+          }
         }
-      }
 
-      if (matchedTmdb) {
-        return normalizeItem(
-          {
-            ...matchedTmdb,
-            is_free_movie: true,
-            archive_identifier: entry.archiveId,
-            youtube_distributor: entry.distributor,
-          },
-          "movie"
-        );
-      }
+        if (matchedTmdb) {
+          return normalizeItem(
+            {
+              ...matchedTmdb,
+              custom_poster_url: archivePoster,
+              is_free_movie: true,
+              archive_identifier: entry.archiveId,
+              youtube_distributor: entry.distributor,
+            },
+            "movie"
+          );
+        }
 
-      return {
-        id: `pd-${idx}-${entry.archiveId}`,
-        media_type: "movie",
-        title: entry.title,
-        original_title: entry.title,
-        overview: `Verified public-domain ${entry.region} classic (${entry.year}) via ${entry.distributor}.`,
-        release_date: `${entry.year}-01-01`,
-        vote_average: 7.8,
-        vote_count: 1000,
-        poster_path: null,
-        is_free_movie: true,
-        archive_identifier: entry.archiveId,
-        youtube_distributor: entry.distributor,
-        ott_providers: [],
-        watch_link: `https://archive.org/details/${entry.archiveId}`,
-      };
-    })
+        return {
+          id: `pd-${idx}-${entry.archiveId}`,
+          media_type: "movie",
+          title: entry.title,
+          original_title: entry.title,
+          overview: `Verified public-domain ${entry.region} classic (${entry.year}) via ${entry.distributor}.`,
+          release_date: `${entry.year}-01-01`,
+          vote_average: 7.8,
+          vote_count: 1000,
+          poster_path: null,
+          custom_poster_url: archivePoster,
+          is_free_movie: true,
+          archive_identifier: entry.archiveId,
+          youtube_distributor: entry.distributor,
+          ott_providers: [],
+          watch_link: `https://archive.org/details/${entry.archiveId}`,
+        };
+      })
+    ),
+  ]);
+
+  const combined = [...ytOfficialMovies, ...publicDomainMovies.filter(Boolean)];
+  const cleanList = Array.from(
+    new Map(
+      combined.map((item) => [`${item.id}-${item.youtube_video_id || ""}`, item])
+    ).values()
   );
 
-  const cleanList = results.filter(Boolean);
-  try {
-    sessionStorage.setItem(cacheKey, JSON.stringify(cleanList));
-  } catch {
-    // ignore storage errors
+  if (cleanList.length > 0) {
+    try {
+      sessionStorage.setItem(cacheKey, JSON.stringify(cleanList));
+    } catch {
+      // ignore storage errors
+    }
   }
   return cleanList;
 };
@@ -573,8 +718,8 @@ export const searchMovies = async (query, category = "all") => {
   });
 
   return matched.sort((a, b) => {
-    const aHasPoster = a.poster_path ? 1 : 0;
-    const bHasPoster = b.poster_path ? 1 : 0;
+    const aHasPoster = a.poster_path || a.custom_poster_url ? 1 : 0;
+    const bHasPoster = b.poster_path || b.custom_poster_url ? 1 : 0;
     if (bHasPoster !== aHasPoster) return bHasPoster - aHasPoster;
     return (b.popularity || 0) - (a.popularity || 0);
   });
@@ -592,11 +737,31 @@ export const getMovieDetails = async (id, mediaType = "movie") => {
       release_date: "",
       vote_average: 7.8,
       vote_count: 500,
+      custom_poster_url: `https://archive.org/services/img/${archiveId}`,
       is_free_movie: true,
       archive_identifier: archiveId,
       youtube_distributor: "Internet Archive (Public Domain)",
       ott_providers: [],
       watch_link: `https://archive.org/details/${archiveId}`,
+    };
+  }
+
+  if (strId.startsWith("yt-")) {
+    const videoId = strId.replace(/^yt-/, "");
+    return {
+      id,
+      media_type: "movie",
+      title: "Official Free Movie",
+      overview: "Official full-length movie stream via YouTube distributor.",
+      release_date: "",
+      vote_average: 7.5,
+      vote_count: 500,
+      custom_poster_url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      is_free_movie: true,
+      youtube_video_id: videoId,
+      youtube_distributor: "YouTube Official Distributor",
+      ott_providers: [],
+      watch_link: `https://www.youtube.com/watch?v=${videoId}`,
     };
   }
 

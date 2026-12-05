@@ -6,7 +6,6 @@ import {
 } from "../context/MovieContext";
 import { detectMediaType } from "../services/api";
 
-
 function MovieCard({ movie, onSelect }) {
   const { isFavourite, addToFavourites, removeFromFavourites, getTitleRating } =
     useMovieContext();
@@ -19,6 +18,11 @@ function MovieCard({ movie, onSelect }) {
     ratingId
   );
   const activeTier = RATING_TIERS.find((t) => t.id === ratingId);
+
+  const posterSrc = movie.poster_path
+    ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
+    : movie.custom_poster_url ||
+      "https://via.placeholder.com/500x750?text=No+Poster";
 
   function onFavoriteClick(e) {
     e.stopPropagation();
@@ -34,17 +38,20 @@ function MovieCard({ movie, onSelect }) {
     >
       <div className="movie-poster">
         <img
-          src={
-            movie.poster_path
-              ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
-              : "https://via.placeholder.com/500x750?text=No+Poster"
-          }
+          src={posterSrc}
           alt={movie.title}
           loading="lazy"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src =
+              "https://via.placeholder.com/500x750?text=StreamHeim";
+          }}
         />
         <div className="gloss-sheen" />
         <span className="rating-badge">★ {weighted.score.toFixed(1)}</span>
-        <span className="type-pill">{mediaType === "tv" ? "Series" : "Movie"}</span>
+        <span className="type-pill">
+          {mediaType === "tv" ? "Series" : "Movie"}
+        </span>
 
         <div className="movie-overlay">
           <button
