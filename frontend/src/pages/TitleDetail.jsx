@@ -62,6 +62,8 @@ function TitleDetail() {
   const playerStageRef = useRef(null);
 
   const preloadedItem = location.state?.item || null;
+  const searchParams = new URLSearchParams(location.search);
+  const autoPlayMode = searchParams.get("autoplay");
 
   const {
     isFavourite,
@@ -123,6 +125,17 @@ function TitleDetail() {
         };
         setDetails(mergedDetails);
         setLoading(false);
+
+        if (autoPlayMode === "trailer") {
+          const foundTrailer =
+            data?.videos?.results?.find(
+              (vid) => vid.site === "YouTube" && vid.type === "Trailer"
+            ) || data?.videos?.results?.find((vid) => vid.site === "YouTube");
+          if (foundTrailer?.key) {
+            setPlayerOpen(true);
+            setActiveEmbed({ type: "trailer", idOrUrl: foundTrailer.key });
+          }
+        }
 
         if (mergedDetails.youtube_video_id) {
           setMakerMedia((prev) => ({
@@ -222,7 +235,7 @@ function TitleDetail() {
     return () => {
       cancelled = true;
     };
-  }, [id, cleanType, numericId, preloadedItem]);
+  }, [id, cleanType, numericId, preloadedItem, autoPlayMode]);
 
   if (loading || !details) {
     return (
@@ -490,7 +503,9 @@ function TitleDetail() {
         ) : trailer?.key ? (
           <iframe
             key={trailer.key}
-            src={`https://www.youtube.com/embed/${trailer.key}`}
+            src={`https://www.youtube.com/embed/${trailer.key}${
+              autoPlayMode === "trailer" ? "?autoplay=1" : ""
+            }`}
             title={`${title} Trailer`}
             allow="autoplay; encrypted-media"
             allowFullScreen
@@ -607,7 +622,7 @@ function TitleDetail() {
                 }`}
                 onClick={handleToggleWatchlist}
               >
-                {savedInWatchlist ? "✓ In Watchlist" : "+ Watchlist"}
+                {savedInWatchlist ? "✓ Plan to Watch" : "+ Plan to Watch"}
               </button>
 
               <button

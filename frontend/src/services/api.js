@@ -407,7 +407,6 @@ export const getMoviesByCategory = async (category = "all") => {
 
   assertTmdbKey();
 
-  // Genre discovery (Sci-Fi, Fantasy, Adventure, Thriller, Action, Comedy, Drama, Horror, etc.)
   if (GENRE_IDS[category]) {
     const genreId = GENRE_IDS[category];
     const items = await fetchPages(
@@ -899,6 +898,64 @@ export const searchFinalShowdownOnYouTube = async (title, year, isSeries = false
   } catch {
     return null;
   }
+};
+
+export const getOttBestPerformers = async () => {
+  assertTmdbKey();
+  const [nowOtt, popularOtt, recentHits] = await Promise.all([
+    fetchPages(
+      (p) =>
+        `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=IN&with_watch_monetization_types=flatrate|free|ads&sort_by=popularity.desc&page=${p}`,
+      3
+    ),
+    fetchPages(
+      (p) =>
+        `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=IN&with_watch_monetization_types=flatrate&sort_by=vote_average.desc&vote_count.gte=300&page=${p}`,
+      2
+    ),
+    fetchPages(
+      (p) =>
+        `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=IN&with_watch_monetization_types=flatrate&primary_release_date.gte=2021-01-01&primary_release_date.lte=2026-12-31&sort_by=popularity.desc&page=${p}`,
+      2
+    ),
+  ]);
+
+  const combined = [...nowOtt, ...popularOtt, ...recentHits]
+    .filter((m) => Boolean(m.poster_path))
+    .map((m) => normalizeItem(m, "movie"))
+    .filter(Boolean);
+
+  return Array.from(new Map(combined.map((m) => [m.id, m])).values());
+};
+
+export const getInTheatresAndUpcoming = async () => {
+  assertTmdbKey();
+  const [nowPlaying, upcoming] = await Promise.all([
+    fetchJsonWithTimeout(
+      `${BASE_URL}/movie/now_playing?api_key=${API_KEY}&region=IN&page=1`,
+      8000
+    ).catch(() => ({ results: [] })),
+    fetchJsonWithTimeout(
+      `${BASE_URL}/movie/upcoming?api_key=${API_KEY}&region=IN&page=1`,
+      8000
+    ).catch(() => ({ results: [] })),
+  ]);
+
+  const merged = [
+    ...(nowPlaying?.results || []).map((item) => ({
+      ...item,
+      release_status: "In Theatres",
+    })),
+    ...(upcoming?.results || []).map((item) => ({
+      ...item,
+      release_status: "Upcoming",
+    })),
+  ]
+    .filter((m) => Boolean(m.poster_path))
+    .map((m) => normalizeItem(m, "movie"))
+    .filter(Boolean);
+
+  return Array.from(new Map(merged.map((m) => [m.id, m])).values());
 };
 
 export const getPopularMovies = () => getMoviesByCategory("all");

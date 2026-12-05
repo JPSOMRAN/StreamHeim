@@ -54,8 +54,8 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: #f59e0b;
-  color: #111827;
+  background: #e50914;
+  color: #ffffff;
   font-size: 0.8rem;
   display: inline-flex;
   align-items: center;
@@ -63,7 +63,7 @@
 }
 
 .brand-accent {
-  color: #f59e0b;
+  color: #ff3b47;
 }
 
 .nav-mobile-actions {
@@ -90,13 +90,14 @@
 }
 
 .nav-link:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(229, 9, 20, 0.12);
   color: #ffffff;
 }
 
 .nav-link.active {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fbbf24;
+  background: rgba(229, 9, 20, 0.2);
+  color: #ff4d58;
+  border: 1px solid rgba(229, 9, 20, 0.45);
   font-weight: 600;
 }
 
@@ -183,7 +184,7 @@
   height: 18px;
   border-radius: 999px;
   border: none;
-  background: rgba(220, 38, 38, 0.88);
+  background: #e50914;
   color: #fff;
   font-size: 13px;
   line-height: 1;

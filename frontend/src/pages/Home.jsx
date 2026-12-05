@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import MovieCard from "../Components/MovieCard";
-import { getMoviesByCategory, detectMediaType } from "../services/api";
+import {
+  getOttBestPerformers,
+  getInTheatresAndUpcoming,
+  detectMediaType,
+} from "../services/api";
 import { useMovieContext } from "../context/MovieContext";
 import "../css/Home.css";
 
@@ -23,12 +27,18 @@ const HOME_GENRES = [
 
 function Home() {
   const navigate = useNavigate();
-  const { watchHistory, removeFromWatchHistory } = useMovieContext();
+  const {
+    watchHistory,
+    removeFromWatchHistory,
+    addToFavourites,
+    removeFromFavourites,
+    isFavourite,
+  } = useMovieContext();
 
   const [featuredList, setFeaturedList] = useState([]);
   const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [trendingRow, setTrendingRow] = useState([]);
-  const [indianRow, setIndianRow] = useState([]);
+  const [ottBestRow, setOttBestRow] = useState([]);
+  const [theatreUpcomingRow, setTheatreUpcomingRow] = useState([]);
   const [quickSearch, setQuickSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -48,19 +58,22 @@ function Home() {
     const loadHomeData = async () => {
       setLoading(true);
       try {
-        const [trendingItems, indianItems] = await Promise.all([
-          getMoviesByCategory("trending"),
-          getMoviesByCategory("indian"),
+        const [ottItems, theatreItems] = await Promise.all([
+          getOttBestPerformers(),
+          getInTheatresAndUpcoming(),
         ]);
         if (cancelled) return;
 
-        const safeTrending = Array.isArray(trendingItems) ? trendingItems : [];
-        const safeIndian = Array.isArray(indianItems) ? indianItems : [];
+        const safeOtt = Array.isArray(ottItems) ? ottItems : [];
+        const safeTheatre = Array.isArray(theatreItems) ? theatreItems : [];
 
-        setFeaturedList(safeTrending.slice(0, 5));
+        const spotlightPool = safeOtt.filter((item) => Boolean(item.backdrop_path));
+        setFeaturedList(
+          (spotlightPool.length > 0 ? spotlightPool : safeOtt).slice(0, 5)
+        );
         setFeaturedIndex(0);
-        setTrendingRow(safeTrending.slice(0, 12));
-        setIndianRow(safeIndian.slice(0, 12));
+        setOttBestRow(safeOtt.slice(0, 12));
+        setTheatreUpcomingRow(safeTheatre.slice(0, 12));
       } catch (err) {
         console.error(err);
       } finally {
@@ -74,20 +87,20 @@ function Home() {
     };
   }, []);
 
-  const heroItem = featuredList[featuredIndex] || trendingRow[0] || null;
+  const heroItem = featuredList[featuredIndex] || ottBestRow[0] || null;
   const heroTitle = heroItem?.title || heroItem?.name || "Featured Title";
   const heroType = heroItem ? detectMediaType(heroItem, "movie") : "movie";
   const safeHistory = Array.isArray(watchHistory) ? watchHistory : [];
 
-  // Mobile: 3 pills + More; Tablet: 5 pills + More; Desktop: 7 pills + More
   const visibleCount =
     viewportWidth <= 640 ? 3 : viewportWidth <= 1024 ? 5 : 7;
   const primaryGenres = HOME_GENRES.slice(0, visibleCount);
   const moreGenres = HOME_GENRES.slice(visibleCount);
 
-  const handleOpenItem = (item, fallbackType = "movie") => {
+  const handleOpenItem = (item, fallbackType = "movie", trailerOnly = false) => {
     const resolvedType = detectMediaType(item, fallbackType);
-    navigate(`/title/${resolvedType}/${item.id}`, {
+    const suffix = trailerOnly ? "?autoplay=trailer" : "";
+    navigate(`/title/${resolvedType}/${item.id}${suffix}`, {
       state: { item: { ...item, media_type: resolvedType } },
     });
   };
@@ -107,9 +120,17 @@ function Home() {
     navigate(q ? `/libraries?q=${encodeURIComponent(q)}` : "/libraries");
   };
 
+  const handleTogglePlanToWatch = (e, item, resolvedType) => {
+    e.stopPropagation();
+    if (isFavourite(item.id)) {
+      removeFromFavourites(item.id);
+    } else {
+      addToFavourites({ ...item, media_type: resolvedType });
+    }
+  };
+
   return (
     <div className="home">
-      {/* Top Search Bar matching Desktop/Tablet/Mobile mockups */}
       <form onSubmit={handleQuickSearchSubmit} className="search-form gloss-panel">
         <input
           type="text"
@@ -123,38 +144,37 @@ function Home() {
         </button>
       </form>
 
-      {/* Featured Showcase Hero */}
       {heroItem && (
         <section
           className="home-hero-banner gloss-panel"
           style={{
             backgroundImage:
               heroItem.backdrop_path || heroItem.poster_path
-                ? `linear-gradient(90deg, rgba(13,17,23,0.92) 0%, rgba(13,17,23,0.52) 55%, rgba(13,17,23,0.22) 100%), url(https://image.tmdb.org/t/p/w1280${
+                ? `linear-gradient(90deg, rgba(13,17,23,0.94) 0%, rgba(13,17,23,0.54) 58%, rgba(13,17,23,0.22) 100%), url(https://image.tmdb.org/t/p/w1280${
                     heroItem.backdrop_path || heroItem.poster_path
                   })`
                 : undefined,
           }}
         >
           <div className="home-hero-content">
-            <span className="home-hero-tag">Featured Spotlight</span>
+            <span className="home-hero-tag">OTT Spotlight</span>
             <h1>{heroTitle}</h1>
             <p>
               {heroItem.overview ||
-                "Explore verified free releases, Indian cinema, and top-rated genres on StreamHeim."}
+                "Top-performing OTT movies, recent streaming hits, and upcoming theatrical releases on StreamHeim."}
             </p>
             <div className="home-hero-actions">
               <button
                 type="button"
                 className="hero-play-btn"
-                onClick={() => handleOpenItem(heroItem, heroType)}
+                onClick={() => handleOpenItem(heroItem, heroType, false)}
               >
                 ▶ Play
               </button>
               <button
                 type="button"
                 className="category-pill"
-                onClick={() => handleOpenItem(heroItem, heroType)}
+                onClick={() => handleOpenItem(heroItem, heroType, true)}
               >
                 Watch Trailer
               </button>
@@ -184,7 +204,6 @@ function Home() {
         </section>
       )}
 
-      {/* 1-Row Genre & Discovery Filter Bar */}
       <div className="filter-bar-wrapper">
         <div className="category-tabs">
           {primaryGenres.map((genre) => (
@@ -223,7 +242,6 @@ function Home() {
         )}
       </div>
 
-      {/* 1-Row Continue Watching / Watch History (2 cards side-by-side, "..." truncation, "−" remove) */}
       {safeHistory.length > 0 && (
         <section className="history-section gloss-panel">
           <div className="section-heading-row">
@@ -235,7 +253,7 @@ function Home() {
               <div
                 key={`${entry.media_type}-${entry.id}`}
                 className="history-rect-card"
-                onClick={() => handleOpenItem(entry, entry.media_type)}
+                onClick={() => handleOpenItem(entry, entry.media_type, false)}
               >
                 <img
                   src={
@@ -268,9 +286,8 @@ function Home() {
         </section>
       )}
 
-      {/* Trending Now Grid (6 cols desktop, 4 cols tablet, 2 cols mobile — zero horizontal bleed) */}
       <div className="section-heading-row">
-        <h2>Trending Now</h2>
+        <h2>Best on OTT</h2>
         <button
           type="button"
           className="category-pill"
@@ -284,41 +301,82 @@ function Home() {
         <div className="loading">Loading...</div>
       ) : (
         <div className="movies-grid">
-          {trendingRow.map((item) => {
+          {ottBestRow.map((item) => {
             const resolvedType = detectMediaType(item, "movie");
             return (
               <MovieCard
                 movie={{ ...item, media_type: resolvedType }}
-                key={`trend-${resolvedType}-${item.id}`}
-                onSelect={() => handleOpenItem(item, resolvedType)}
+                key={`ott-${resolvedType}-${item.id}`}
+                onSelect={() => handleOpenItem(item, resolvedType, false)}
               />
             );
           })}
         </div>
       )}
 
-      {/* Indian Cinema Grid */}
-      {!loading && indianRow.length > 0 && (
+      {!loading && theatreUpcomingRow.length > 0 && (
         <>
-          <div className="section-heading-row" style={{ marginTop: "24px" }}>
-            <h2>Popular in India</h2>
-            <button
-              type="button"
-              className="category-pill"
-              onClick={() => handleJumpToLibrary("indian")}
-            >
-              See All
-            </button>
+          <div className="section-heading-row" style={{ marginTop: "26px" }}>
+            <h2>In Theatres &amp; Coming Soon</h2>
+            <span>Trailers &amp; Plan to Watch</span>
           </div>
-          <div className="movies-grid">
-            {indianRow.map((item) => {
+
+          <div className="theatre-grid">
+            {theatreUpcomingRow.map((item) => {
               const resolvedType = detectMediaType(item, "movie");
+              const planned = isFavourite(item.id);
+              const titleText = item.title || item.name || "Untitled";
+              const yearText = (item.release_date || "").slice(0, 4) || "TBA";
+
               return (
-                <MovieCard
-                  movie={{ ...item, media_type: resolvedType }}
-                  key={`ind-${resolvedType}-${item.id}`}
-                  onSelect={() => handleOpenItem(item, resolvedType)}
-                />
+                <div
+                  key={`theatre-${resolvedType}-${item.id}`}
+                  className="theatre-card gloss-panel"
+                  onClick={() => handleOpenItem(item, resolvedType, true)}
+                >
+                  <div className="theatre-poster-wrap">
+                    <img
+                      src={
+                        item.poster_path
+                          ? `https://image.tmdb.org/t/p/w500${item.poster_path}`
+                          : "https://via.placeholder.com/300x450?text=StreamHeim"
+                      }
+                      alt={titleText}
+                    />
+                    <span className="theatre-badge">
+                      {item.release_status || "In Theatres"}
+                    </span>
+                  </div>
+
+                  <div className="theatre-card-body">
+                    <strong title={titleText}>{titleText}</strong>
+                    <span className="theatre-meta">
+                      {yearText} • ★ {Number(item.vote_average || 0).toFixed(1)}
+                    </span>
+
+                    <div className="theatre-actions">
+                      <button
+                        type="button"
+                        className="theatre-trailer-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenItem(item, resolvedType, true);
+                        }}
+                      >
+                        ▶ Trailer
+                      </button>
+                      <button
+                        type="button"
+                        className={`theatre-plan-btn ${planned ? "planned" : ""}`}
+                        onClick={(e) =>
+                          handleTogglePlanToWatch(e, item, resolvedType)
+                        }
+                      >
+                        {planned ? "Planned ✓" : "Plan to Watch"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               );
             })}
           </div>
