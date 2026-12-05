@@ -1,6 +1,5 @@
 import { createContext, useState, useContext, useEffect } from "react";
 
-
 const MovieContext = createContext();
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -66,6 +65,9 @@ export const MovieProvider = ({ children }) => {
     }
   });
 
+  // Persistent floating mini-player state across routes
+  const [floatingPlayer, setFloatingPlayer] = useState(null);
+
   useEffect(() => {
     localStorage.setItem("favourites", JSON.stringify(favourites));
   }, [favourites]);
@@ -113,10 +115,29 @@ export const MovieProvider = ({ children }) => {
     });
   };
 
+  const removeFromWatchHistory = (itemId, mediaType = null) => {
+    setWatchHistory((prev) =>
+      prev.filter((x) => {
+        if (mediaType) {
+          return !(x.id === itemId && x.media_type === mediaType);
+        }
+        return x.id !== itemId;
+      })
+    );
+  };
+
+  const openFloatingPlayer = (payload) => {
+    if (!payload?.idOrUrl) return;
+    setFloatingPlayer(payload);
+  };
+
+  const closeFloatingPlayer = () => {
+    setFloatingPlayer(null);
+  };
+
   const setTitleRating = (mediaType, id, ratingId) => {
     const key = `${mediaType || "movie"}-${id}`;
     setUserRatings((prev) => {
-      // Clicking the same tier again toggles it off
       if (prev[key] === ratingId) {
         const next = { ...prev };
         delete next[key];
@@ -138,6 +159,10 @@ export const MovieProvider = ({ children }) => {
     isFavourite,
     watchHistory,
     addToWatchHistory,
+    removeFromWatchHistory,
+    floatingPlayer,
+    openFloatingPlayer,
+    closeFloatingPlayer,
     setTitleRating,
     getTitleRating,
   };
