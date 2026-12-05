@@ -37,9 +37,9 @@ function Libraries() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { watchHistory, removeFromWatchHistory } = useMovieContext();
 
-  const initialCat = searchParams.get("category") || "all";
+  const urlCategory = searchParams.get("category") || "all";
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState(initialCat);
+  const [selectedCategory, setSelectedCategory] = useState(null);
   const [movies, setMovies] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,12 +49,7 @@ function Libraries() {
     typeof window !== "undefined" ? window.innerWidth <= 640 : false
   );
 
-  useEffect(() => {
-    const paramCat = searchParams.get("category");
-    if (paramCat && paramCat !== activeCategory) {
-      setActiveCategory(paramCat);
-    }
-  }, [searchParams, activeCategory]);
+  const activeCategory = selectedCategory || urlCategory;
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 640);
@@ -69,7 +64,7 @@ function Libraries() {
   useEffect(() => {
     const onResetHome = () => {
       setSearchQuery("");
-      setActiveCategory("all");
+      setSelectedCategory("all");
       setSearchParams({});
       setMoreOpen(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -157,7 +152,7 @@ function Libraries() {
   };
 
   const handleSelectCategory = (catId) => {
-    setActiveCategory(catId);
+    setSelectedCategory(catId);
     setSearchParams(catId === "all" ? {} : { category: catId });
     setMoreOpen(false);
     if (!REGIONAL_IDS.has(catId)) {
