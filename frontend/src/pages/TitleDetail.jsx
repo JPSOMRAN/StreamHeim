@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   getMovieDetails,
@@ -59,6 +59,7 @@ function TitleDetail() {
   const { mediaType = "movie", id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const playerStageRef = useRef(null);
 
   const preloadedItem = location.state?.item || null;
 
@@ -86,6 +87,7 @@ function TitleDetail() {
 
   const [playerOpen, setPlayerOpen] = useState(false);
   const [activeEmbed, setActiveEmbed] = useState(null);
+  const [isFloating, setIsFloating] = useState(false);
 
   const cleanType = mediaType === "tv" ? "tv" : "movie";
   const numericId = Number(id) || id;
@@ -99,6 +101,7 @@ function TitleDetail() {
       setLoading(!preloadedItem);
       setPlayerOpen(false);
       setActiveEmbed(null);
+      setIsFloating(false);
       setPublicStream(null);
       setSelectedMp4Url(null);
       setMakerMedia({ fullRelease: null, scenes: [], playlists: [] });
@@ -111,6 +114,8 @@ function TitleDetail() {
         const mergedDetails = {
           ...preloadedItem,
           ...data,
+          archive_identifier:
+            preloadedItem?.archive_identifier || data?.archive_identifier || null,
           youtube_video_id:
             preloadedItem?.youtube_video_id || data?.youtube_video_id || null,
           youtube_distributor:
@@ -131,7 +136,9 @@ function TitleDetail() {
         }
 
         const isSyntheticId =
-          String(id).startsWith("yt-") || String(id).startsWith("free-");
+          String(id).startsWith("pd-") ||
+          String(id).startsWith("yt-") ||
+          String(id).startsWith("free-");
 
         if (!isSyntheticId && API_KEY) {
           fetchWithTimeout(
@@ -157,19 +164,20 @@ function TitleDetail() {
           (mergedDetails?.release_date || mergedDetails?.first_air_date || "").split(
             "-"
           )[0] || "";
+        const runtime = mergedDetails?.runtime || null;
 
         if (title) {
-          searchPublicDomainMp4(title, year)
-            .then((mp4) => {
-              if (!mp4 && year) return searchPublicDomainMp4(title, "");
-              return mp4;
-            })
-            .then((mp4) => {
-              if (!cancelled && mp4) {
-                setPublicStream(mp4);
-                setSelectedMp4Url(mp4.defaultUrl);
-              }
-            });
+          searchPublicDomainMp4(
+            title,
+            year,
+            mergedDetails.archive_identifier,
+            runtime
+          ).then((mp4) => {
+            if (!cancelled && mp4) {
+              setPublicStream(mp4);
+              setSelectedMp4Url(mp4.defaultUrl);
+            }
+          });
 
           const ytPromise = mergedDetails.youtube_video_id
             ? Promise.resolve({
@@ -185,7 +193,8 @@ function TitleDetail() {
                 title,
                 year,
                 mergedDetails?.production_companies || [],
-                cleanType === "tv"
+                cleanType === "tv",
+                runtime
               );
 
           ytPromise.then((ytMaker) => {
@@ -287,14 +296,30 @@ function TitleDetail() {
     release_date: details.release_date || details.first_air_date || "",
   };
 
+  const handleToggleFullscreen = async () => {
+    const el = playerStageRef.current;
+    if (!el) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      }
+    } catch {
+      // ignore fullscreen errors on restricted iframes
+    }
+  };
+
   const handleWatchPrimary = () => {
     addToWatchHistory(normalizedRecord);
     setPlayerOpen(true);
 
     if (selectedMp4Url) {
       setActiveEmbed({ type: "mp4", idOrUrl: selectedMp4Url });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (fullYouTubeId) {
       setActiveEmbed({ type: "yt-video", idOrUrl: fullYouTubeId });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (freeOttProviders.length > 0) {
       window.open(
         getProviderUrl(freeOttProviders[0].provider_name, title, fallbackWatchUrl),
@@ -311,8 +336,12 @@ function TitleDetail() {
         "_blank",
         "noopener,noreferrer"
       );
+    } else if (resolvedFinalSceneId) {
+      setActiveEmbed({ type: "yt-video", idOrUrl: resolvedFinalSceneId });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (trailer?.key) {
       setActiveEmbed({ type: "trailer", idOrUrl: trailer.key });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
@@ -373,6 +402,18 @@ function TitleDetail() {
     (c) => c.job === "Producer" || c.job === "Executive Producer"
   );
 
+  const stageStyle = isFloating
+    ? {
+        position: "fixed",
+        right: "16px",
+        bottom: "16px",
+        width: "min(340px, calc(100vw - 32px))",
+        aspectRatio: "16 / 9",
+        zIndex: 999,
+        margin: 0,
+      }
+    : undefined;
+
   return (
     <div className="detail-page">
       <div className="detail-top-bar">
@@ -388,8 +429,38 @@ function TitleDetail() {
         </span>
       </div>
 
-      {/* Big Rectangle Player Stage */}
-      <div className="big-player-stage gloss-card">
+      {/* Big Rectangle Player Stage: Trailer on load, full movie/scene on click */}
+      <div
+        ref={playerStageRef}
+        style={stageStyle}
+        className={`big-player-stage gloss-card ${isFloating ? "floating-mini-stage" : ""}`}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: "10px",
+            right: "10px",
+            zIndex: 10,
+            display: "flex",
+            gap: "6px",
+          }}
+        >
+          <button
+            type="button"
+            className="gloss-action-btn"
+            onClick={() => setIsFloating((prev) => !prev)}
+          >
+            {isFloating ? "Expand" : "Minimize"}
+          </button>
+          <button
+            type="button"
+            className="gloss-action-btn"
+            onClick={handleToggleFullscreen}
+          >
+            Fullscreen
+          </button>
+        </div>
+
         {playerOpen && activeEmbed?.type === "mp4" ? (
           <video
             key={activeEmbed.idOrUrl}
@@ -416,21 +487,10 @@ function TitleDetail() {
             allowFullScreen
             className="stage-media"
           />
-        ) : fullYouTubeId ? (
-          <iframe
-            key={fullYouTubeId}
-            src={`https://www.youtube.com/embed/${fullYouTubeId}`}
-            title={`${title} Full Movie`}
-            allow="autoplay; encrypted-media"
-            allowFullScreen
-            className="stage-media"
-          />
         ) : trailer?.key ? (
           <iframe
             key={trailer.key}
-            src={`https://www.youtube.com/embed/${trailer.key}${
-              playerOpen ? "?autoplay=1" : ""
-            }`}
+            src={`https://www.youtube.com/embed/${trailer.key}`}
             title={`${title} Trailer`}
             allow="autoplay; encrypted-media"
             allowFullScreen
