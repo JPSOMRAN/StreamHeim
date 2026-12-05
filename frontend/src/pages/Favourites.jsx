@@ -7,9 +7,23 @@ import MovieCard from "../Components/MovieCard";
 
 function Favourites() {
   const navigate = useNavigate();
-  const { favourites, watchHistory } = useMovieContext();
+  const {
+    favourites,
+    watchHistory,
+    removeFromFavourites,
+    removeFromWatchHistory,
+  } = useMovieContext();
   const [tab, setTab] = useState("watchlist");
   const activeList = tab === "watchlist" ? favourites : watchHistory;
+
+  const handleMinusRemove = (e, item, mediaType) => {
+    e.stopPropagation();
+    if (tab === "watchlist") {
+      removeFromFavourites(item.id);
+    } else {
+      removeFromWatchHistory(item.id, mediaType);
+    }
+  };
 
   return (
     <div className="favourites">
@@ -38,11 +52,42 @@ function Favourites() {
           {activeList.map((movie) => {
             const mediaType = detectMediaType(movie, "movie");
             return (
-              <MovieCard
-                movie={{ ...movie, media_type: mediaType }}
+              <div
                 key={`${mediaType}-${movie.id}`}
-                onSelect={() => navigate(`/title/${mediaType}/${movie.id}`)}
-              />
+                style={{ position: "relative", minWidth: 0 }}
+              >
+                <button
+                  type="button"
+                  aria-label={`Remove ${movie.title || movie.name || "title"}`}
+                  title="Remove"
+                  onClick={(e) => handleMinusRemove(e, movie, mediaType)}
+                  style={{
+                    position: "absolute",
+                    top: "8px",
+                    right: "8px",
+                    zIndex: 6,
+                    width: "28px",
+                    height: "28px",
+                    borderRadius: "999px",
+                    border: "1px solid rgba(255, 255, 255, 0.25)",
+                    background: "rgba(220, 38, 38, 0.9)",
+                    color: "#fff",
+                    fontSize: "18px",
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                  }}
+                >
+                  −
+                </button>
+                <MovieCard
+                  movie={{ ...movie, media_type: mediaType }}
+                  onSelect={() => navigate(`/title/${mediaType}/${movie.id}`)}
+                />
+              </div>
             );
           })}
         </div>
@@ -59,7 +104,6 @@ function Favourites() {
         </div>
       )}
     </div>
-    
   );
 }
 
