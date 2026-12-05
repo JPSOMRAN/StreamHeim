@@ -2,13 +2,20 @@ const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const BASE_URL = "https://api.tmdb.org/3";
 const YOUTUBE_API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
-export const INDIAN_OTT_PROVIDERS = {
-  jiohotstar: { label: "JioHotstar", ids: "122|2336" },
-  prime: { label: "Prime Video", ids: "119" },
-  netflix: { label: "Netflix", ids: "8" },
-  zee5: { label: "ZEE5", ids: "232" },
-  sonyliv: { label: "SonyLIV", ids: "237" },
-  mxplayer: { label: "MX Player (Free)", ids: "515" },
+export const GENRE_IDS = {
+  scifi: 878,
+  fantasy: 14,
+  adventure: 12,
+  thriller: 53,
+  action: 28,
+  comedy: 35,
+  drama: 18,
+  horror: 27,
+  animation: 16,
+  mystery: 9648,
+  romance: 10749,
+  crime: 80,
+  documentary: 99,
 };
 
 const OFFICIAL_DISTRIBUTOR_KEYWORDS = [
@@ -135,9 +142,6 @@ const REGION_COUNTRIES = {
   hollywood: "US|CA",
   asian: "IN|KR|JP|CN|HK|TW|TR|AE|SA|IR|LB|JO|KW|QA|PK|BD|LK|TH|ID|PH|VN|MY|SG",
   european: "GB|FR|DE|IT|ES|SE|DK|NO|NL|PL|IE|BE|CH|AT|PT",
-  western: "US|CA|GB|FR|DE|IT|ES|SE|DK|NO|NL|PL|IE|BE|CH|AT|PT",
-  latino: "MX|BR|AR|CO|CL|PE|VE|UY|EC|BO|PY|CU|DO|PR",
-  african: "NG|ZA|EG|KE|GH|MA|TN|ET|SN|DZ",
 };
 
 const REGION_LANGUAGES = {
@@ -150,9 +154,6 @@ const REGION_LANGUAGES = {
     "th", "id", "tl", "vi", "ms",
   ],
   european: ["en", "fr", "de", "it", "es", "sv", "da", "no", "nl", "pl", "pt"],
-  western: ["en", "fr", "de", "it", "es", "sv", "da", "no", "nl", "pl", "pt"],
-  latino: ["es", "pt"],
-  african: ["yo", "ig", "ha", "zu", "xh", "af", "sw", "am", "ar", "fr", "en"],
 };
 
 async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
@@ -229,10 +230,8 @@ export function isValidMovieRuntime(actualMinutes, tmdbRuntime = null, isSeries 
     return actualMinutes <= 120;
   }
 
-  // Skip all short clips (7 min, 10 min, 25 min, etc.)
   if (actualMinutes < 50) return false;
 
-  // Match official runtime within ±35 min (e.g., 193 min movie rejects 127 min fake upload)
   if (tmdbRuntime && Number(tmdbRuntime) > 0) {
     return Math.abs(actualMinutes - Number(tmdbRuntime)) <= 35;
   }
@@ -408,29 +407,19 @@ export const getMoviesByCategory = async (category = "all") => {
 
   assertTmdbKey();
 
-  if (INDIAN_OTT_PROVIDERS[category]) {
-    const providerIds = INDIAN_OTT_PROVIDERS[category].ids;
-    const [ottMovies, ottShows] = await Promise.all([
-      fetchPages(
-        (p) =>
-          `${BASE_URL}/discover/movie?api_key=${API_KEY}&watch_region=IN&with_watch_providers=${providerIds}&sort_by=popularity.desc&page=${p}`,
-        5
-      ),
-      fetchPages(
-        (p) =>
-          `${BASE_URL}/discover/tv?api_key=${API_KEY}&watch_region=IN&with_watch_providers=${providerIds}&sort_by=popularity.desc&page=${p}`,
-        3
-      ),
-    ]);
-
-    const combined = [
-      ...ottMovies.map((m) => normalizeItem(m, "movie")),
-      ...ottShows.map((s) => normalizeItem(s, "tv")),
-    ].filter((item) => item && Boolean(item.poster_path));
-
-    return Array.from(
-      new Map(combined.map((item) => [`${item.media_type}-${item.id}`, item])).values()
-    ).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  // Genre discovery (Sci-Fi, Fantasy, Adventure, Thriller, Action, Comedy, Drama, Horror, etc.)
+  if (GENRE_IDS[category]) {
+    const genreId = GENRE_IDS[category];
+    const items = await fetchPages(
+      (p) =>
+        `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_genres=${genreId}&sort_by=popularity.desc&page=${p}`,
+      6
+    );
+    const normalized = items
+      .filter((m) => Boolean(m.poster_path))
+      .map((m) => normalizeItem(m, "movie"))
+      .filter(Boolean);
+    return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
 
   if (category === "all") {
@@ -471,6 +460,19 @@ export const getMoviesByCategory = async (category = "all") => {
     return unique.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
   }
 
+  if (category === "indian") {
+    const items = await fetchPages(
+      (p) =>
+        `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=IN&with_original_language=${INDIAN_LANGUAGES}&sort_by=popularity.desc&page=${p}`,
+      10
+    );
+    const normalized = items
+      .filter((m) => Boolean(m.poster_path))
+      .map((m) => normalizeItem(m, "movie"))
+      .filter(Boolean);
+    return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
+  }
+
   if (category === "web_series") {
     const [inTv, trendingTv, globalTv] = await Promise.all([
       fetchPages(
@@ -486,70 +488,6 @@ export const getMoviesByCategory = async (category = "all") => {
       .map((s) => normalizeItem(s, "tv"))
       .filter(Boolean);
     return Array.from(new Map(combined.map((s) => [s.id, s])).values());
-  }
-
-  if (category === "popular") {
-    const items = await fetchPages(
-      (p) => `${BASE_URL}/movie/popular?api_key=${API_KEY}&page=${p}`,
-      10
-    );
-    const normalized = items
-      .filter((m) => Boolean(m.poster_path))
-      .map((m) => normalizeItem(m, "movie"))
-      .filter(Boolean);
-    return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
-  }
-
-  if (category === "indian") {
-    const items = await fetchPages(
-      (p) =>
-        `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=IN&with_original_language=${INDIAN_LANGUAGES}&sort_by=popularity.desc&page=${p}`,
-      10
-    );
-    const normalized = items
-      .filter((m) => Boolean(m.poster_path))
-      .map((m) => normalizeItem(m, "movie"))
-      .filter(Boolean);
-    return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
-  }
-
-  if (category === "hollywood") {
-    const items = await fetchPages(
-      (p) =>
-        `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.hollywood}&with_original_language=en&sort_by=popularity.desc&page=${p}`,
-      10
-    );
-    const normalized = items
-      .filter((m) => Boolean(m.poster_path))
-      .map((m) => normalizeItem(m, "movie"))
-      .filter(Boolean);
-    return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
-  }
-
-  if (category === "asian") {
-    const items = await fetchPages(
-      (p) =>
-        `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.asian}&sort_by=popularity.desc&page=${p}`,
-      10
-    );
-    const normalized = items
-      .filter((m) => Boolean(m.poster_path))
-      .map((m) => normalizeItem(m, "movie"))
-      .filter(Boolean);
-    return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
-  }
-
-  if (category === "european") {
-    const items = await fetchPages(
-      (p) =>
-        `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=${REGION_COUNTRIES.european}&sort_by=popularity.desc&page=${p}`,
-      10
-    );
-    const normalized = items
-      .filter((m) => Boolean(m.poster_path))
-      .map((m) => normalizeItem(m, "movie"))
-      .filter(Boolean);
-    return Array.from(new Map(normalized.map((m) => [m.id, m])).values());
   }
 
   if (category === "trending") {
@@ -582,6 +520,7 @@ export const searchMovies = async (query, category = "all") => {
 
   const langs = REGION_LANGUAGES[category];
   const countries = REGION_COUNTRIES[category];
+  const genreId = GENRE_IDS[category];
 
   const urls = [
     `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(cleanQuery)}&page=1`,
@@ -593,6 +532,10 @@ export const searchMovies = async (query, category = "all") => {
   } else if (category === "indian") {
     urls.push(
       `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_origin_country=IN&with_original_language=${INDIAN_LANGUAGES}&sort_by=popularity.desc&page=1`
+    );
+  } else if (genreId) {
+    urls.push(
+      `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_genres=${genreId}&sort_by=popularity.desc&page=1`
     );
   } else if (countries) {
     urls.push(
@@ -621,6 +564,10 @@ export const searchMovies = async (query, category = "all") => {
     const title = (item.title || "").toLowerCase();
     const origTitle = (item.original_title || "").toLowerCase();
     if (!title.includes(cleanQuery) && !origTitle.includes(cleanQuery)) return false;
+
+    if (genreId && Array.isArray(item.genre_ids) && item.genre_ids.length > 0) {
+      if (!item.genre_ids.includes(genreId)) return false;
+    }
 
     if (!langs) return true;
     return langs.includes(item.original_language);
@@ -749,7 +696,6 @@ export const searchPublicDomainMp4 = async (
     return getArchiveMp4ByIdentifier(knownIdentifier, tmdbRuntime);
   }
 
-  // Only search Archive.org when release year is known & before current year (no fake future leaks)
   const numericYear = Number(year);
   if (!numericYear || numericYear >= new Date().getFullYear()) {
     return null;
@@ -783,11 +729,6 @@ export const searchPublicDomainMp4 = async (
   }
 };
 
-/**
- * Only returns a full movie from VERIFIED official studios/distributors
- * with runtime within ±35 min of TMDB runtime AND clean viewer comments.
- * Blocks fake channels like "Raj Complex".
- */
 export const searchOfficialMakerMediaOnYouTube = async (
   title,
   year,
@@ -854,7 +795,6 @@ export const searchOfficialMakerMediaOnYouTube = async (
       detailedVideos = detailsData.items || [];
     }
 
-    // Strict check: MUST be an official studio/distributor channel + exact title + ±35 min runtime
     const officialCandidates = detailedVideos.filter((v) => {
       const ch = v.snippet?.channelTitle || "";
       const vt = v.snippet?.title || "";

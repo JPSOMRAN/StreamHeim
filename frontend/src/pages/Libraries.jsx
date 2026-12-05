@@ -1,0 +1,338 @@
+import MovieCard from "../Components/MovieCard";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  searchMovies,
+  getMoviesByCategory,
+  detectMediaType,
+} from "../services/api";
+import { useMovieContext } from "../context/MovieContext";
+import "../css/Home.css";
+
+const LIBRARY_CATEGORIES = [
+  { id: "all", label: "All" },
+  { id: "free_movies", label: "Free Movies" },
+  { id: "indian", label: "Indian" },
+  { id: "scifi", label: "Sci-Fi" },
+  { id: "fantasy", label: "Fantasy" },
+  { id: "adventure", label: "Adventure" },
+  { id: "thriller", label: "Thriller" },
+  { id: "action", label: "Action" },
+  { id: "comedy", label: "Comedy" },
+  { id: "drama", label: "Drama" },
+  { id: "horror", label: "Horror" },
+  { id: "animation", label: "Animation" },
+  { id: "mystery", label: "Mystery" },
+  { id: "romance", label: "Romance" },
+  { id: "crime", label: "Crime" },
+  { id: "documentary", label: "Documentary" },
+  { id: "web_series", label: "Web Series" },
+  { id: "trending", label: "Trending" },
+];
+
+const REGIONAL_IDS = new Set(["indian"]);
+
+function Libraries() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { watchHistory, removeFromWatchHistory } = useMovieContext();
+
+  const initialCat = searchParams.get("category") || "all";
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState(initialCat);
+  const [movies, setMovies] = useState([]);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [retryTick, setRetryTick] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth <= 640 : false
+  );
+
+  useEffect(() => {
+    const paramCat = searchParams.get("category");
+    if (paramCat && paramCat !== activeCategory) {
+      setActiveCategory(paramCat);
+    }
+  }, [searchParams, activeCategory]);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= 640);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const triggerRetry = useCallback(() => {
+    setRetryTick((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
+    const onResetHome = () => {
+      setSearchQuery("");
+      setActiveCategory("all");
+      setSearchParams({});
+      setMoreOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.addEventListener("streamheim:reset-home", onResetHome);
+    return () => window.removeEventListener("streamheim:reset-home", onResetHome);
+  }, [setSearchParams]);
+
+  useEffect(() => {
+    if (searchQuery.trim()) return;
+
+    let cancelled = false;
+
+    const loadCategoryMovies = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const results = await getMoviesByCategory(activeCategory);
+        if (cancelled) return;
+        setMovies(Array.isArray(results) ? results : []);
+      } catch (err) {
+        if (cancelled) return;
+        console.error(err);
+        setError(
+          err?.message ||
+            "Failed to load titles. Check your network or API configuration."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadCategoryMovies();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCategory, searchQuery, retryTick]);
+
+  useEffect(() => {
+    if (!searchQuery.trim()) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const searchResults = await searchMovies(searchQuery, activeCategory);
+        if (cancelled) return;
+        setMovies(Array.isArray(searchResults) ? searchResults : []);
+      } catch (err) {
+        if (cancelled) return;
+        console.error(err);
+        setError(err?.message || "Failed to search titles...");
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, activeCategory, retryTick]);
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const searchResults = await searchMovies(searchQuery, activeCategory);
+      setMovies(Array.isArray(searchResults) ? searchResults : []);
+    } catch (err) {
+      console.error(err);
+      setError(err?.message || "Failed to search titles...");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSelectCategory = (catId) => {
+    setActiveCategory(catId);
+    setSearchParams(catId === "all" ? {} : { category: catId });
+    setMoreOpen(false);
+    if (!REGIONAL_IDS.has(catId)) {
+      setSearchQuery("");
+    }
+  };
+
+  const openDetailPage = (item, fallbackType) => {
+    const resolvedType = detectMediaType(item, fallbackType);
+    navigate(`/title/${resolvedType}/${item.id}`, {
+      state: { item: { ...item, media_type: resolvedType } },
+    });
+  };
+
+  const visibleCount = isMobile ? 3 : 6;
+  const primaryCategories = LIBRARY_CATEGORIES.slice(0, visibleCount);
+  const moreCategories = LIBRARY_CATEGORIES.slice(visibleCount);
+  const activeInMore = moreCategories.find((c) => c.id === activeCategory);
+
+  const activeLabel = LIBRARY_CATEGORIES.find(
+    (c) => c.id === activeCategory
+  )?.label;
+  const isRegional = REGIONAL_IDS.has(activeCategory);
+  const trimmedQuery = searchQuery.trim();
+  const safeHistory = Array.isArray(watchHistory) ? watchHistory : [];
+
+  return (
+    <div className="home">
+      <form onSubmit={handleSearch} className="search-form gloss-panel">
+        <input
+          type="text"
+          placeholder={
+            isRegional
+              ? `Search ${activeLabel} movies & series...`
+              : "Search movies & web series..."
+          }
+          className="search-input"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        <button type="submit" className="search-btn">
+          Search
+        </button>
+      </form>
+
+      {/* Row 1: Single Filter Row with All, Free Movies, Indian + Genres + More */}
+      <div className="filter-bar-wrapper">
+        <div className="category-tabs">
+          {primaryCategories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              className={`category-pill ${
+                activeCategory === cat.id &&
+                (!trimmedQuery || REGIONAL_IDS.has(cat.id))
+                  ? "active"
+                  : ""
+              }`}
+              onClick={() => handleSelectCategory(cat.id)}
+            >
+              {cat.label}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            className={`category-pill ${activeInMore ? "active" : ""}`}
+            onClick={() => setMoreOpen((prev) => !prev)}
+            aria-expanded={moreOpen}
+          >
+            {activeInMore
+              ? `${activeInMore.label} ▾`
+              : `More ${moreOpen ? "▴" : "▾"}`}
+          </button>
+        </div>
+
+        {moreOpen && (
+          <div className="more-categories-drawer gloss-panel">
+            {moreCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className={`category-pill ${
+                  activeCategory === cat.id ? "active" : ""
+                }`}
+                onClick={() => handleSelectCategory(cat.id)}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Row 2: Strictly 1 Row of Watch History (2 cards, "..." truncation, "−" remove) */}
+      {safeHistory.length > 0 && !trimmedQuery && (
+        <section className="history-section gloss-panel">
+          <div className="section-heading-row">
+            <h2>Watch History</h2>
+            <span>{safeHistory.length} watched</span>
+          </div>
+          <div className="history-strip">
+            {safeHistory.slice(0, 2).map((entry) => (
+              <div
+                key={`${entry.media_type}-${entry.id}`}
+                className="history-rect-card"
+                onClick={() => openDetailPage(entry, entry.media_type)}
+              >
+                <img
+                  src={
+                    entry.poster_path
+                      ? `https://image.tmdb.org/t/p/w342${entry.poster_path}`
+                      : entry.custom_poster_url ||
+                        "https://via.placeholder.com/300x180?text=StreamHeim"
+                  }
+                  alt={entry.title}
+                />
+                <div className="history-rect-info">
+                  <strong title={entry.title}>{entry.title}</strong>
+                  <span>{entry.media_type === "tv" ? "Series" : "Movie"}</span>
+                </div>
+                <button
+                  type="button"
+                  className="history-remove-btn"
+                  aria-label={`Remove ${entry.title} from watch history`}
+                  title="Remove from Watch History"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeFromWatchHistory(entry.id, entry.media_type);
+                  }}
+                >
+                  −
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {error && (
+        <div className="error-message">
+          <p>{error}</p>
+          <button type="button" onClick={triggerRetry}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="loading">Loading...</div>
+      ) : movies.length === 0 ? (
+        <div className="loading">
+          {trimmedQuery
+            ? `No ${isRegional ? `${activeLabel} ` : ""}titles found for "${trimmedQuery}".`
+            : `No titles available right now under ${activeLabel || "this filter"}.`}
+        </div>
+      ) : (
+        <div className="movies-grid">
+          {movies.map((item) => {
+            const resolvedType = detectMediaType(
+              item,
+              activeCategory === "web_series" ? "tv" : "movie"
+            );
+            return (
+              <MovieCard
+                movie={{ ...item, media_type: resolvedType }}
+                key={`${resolvedType}-${item.id}-${item.youtube_video_id || ""}`}
+                onSelect={() => openDetailPage(item, resolvedType)}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default Libraries;

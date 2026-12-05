@@ -1,40 +1,35 @@
-import MovieCard from "../Components/MovieCard";
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { searchMovies, getMoviesByCategory, detectMediaType } from "../services/api";
+import MovieCard from "../Components/MovieCard";
+import { getMoviesByCategory, detectMediaType } from "../services/api";
 import { useMovieContext } from "../context/MovieContext";
 import "../css/Home.css";
 
-const CATEGORIES = [
+const HOME_GENRES = [
   { id: "all", label: "All" },
   { id: "free_movies", label: "Free Movies" },
   { id: "indian", label: "Indian" },
-  { id: "hollywood", label: "Hollywood" },
-  { id: "asian", label: "Asian" },
-  { id: "european", label: "European" },
-  { id: "web_series", label: "Web Series" },
-  { id: "popular", label: "Popular" },
+  { id: "scifi", label: "Sci-Fi" },
+  { id: "fantasy", label: "Fantasy" },
+  { id: "adventure", label: "Adventure" },
+  { id: "thriller", label: "Thriller" },
+  { id: "action", label: "Action" },
+  { id: "comedy", label: "Comedy" },
+  { id: "drama", label: "Drama" },
+  { id: "horror", label: "Horror" },
+  { id: "animation", label: "Animation" },
   { id: "trending", label: "Trending" },
-  { id: "jiohotstar", label: "JioHotstar" },
-  { id: "prime", label: "Prime Video" },
-  { id: "netflix", label: "Netflix" },
-  { id: "zee5", label: "ZEE5" },
-  { id: "sonyliv", label: "SonyLIV" },
-  { id: "mxplayer", label: "MX Player" },
 ];
-
-const REGIONAL_IDS = new Set(["indian", "hollywood", "asian", "european"]);
 
 function Home() {
   const navigate = useNavigate();
   const { watchHistory, removeFromWatchHistory } = useMovieContext();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("all");
-  const [movies, setMovies] = useState([]);
-  const [error, setError] = useState(null);
+  const [featuredList, setFeaturedList] = useState([]);
+  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [trendingRow, setTrendingRow] = useState([]);
+  const [indianRow, setIndianRow] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [retryTick, setRetryTick] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth <= 640 : false
@@ -46,253 +41,178 @@ function Home() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  const triggerRetry = useCallback(() => {
-    setRetryTick((prev) => prev + 1);
-  }, []);
-
   useEffect(() => {
-    const onResetHome = () => {
-      setSearchQuery("");
-      setActiveCategory("all");
-      setMoreOpen(false);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-
-    window.addEventListener("streamheim:reset-home", onResetHome);
-    return () => window.removeEventListener("streamheim:reset-home", onResetHome);
-  }, []);
-
-  useEffect(() => {
-    if (searchQuery.trim()) return;
-
     let cancelled = false;
 
-    const loadCategoryMovies = async () => {
+    const loadHomeData = async () => {
       setLoading(true);
-      setError(null);
       try {
-        const results = await getMoviesByCategory(activeCategory);
+        const [trendingItems, indianItems] = await Promise.all([
+          getMoviesByCategory("trending"),
+          getMoviesByCategory("indian"),
+        ]);
         if (cancelled) return;
-        setMovies(Array.isArray(results) ? results : []);
+
+        const safeTrending = Array.isArray(trendingItems) ? trendingItems : [];
+        const safeIndian = Array.isArray(indianItems) ? indianItems : [];
+
+        setFeaturedList(safeTrending.slice(0, 5));
+        setFeaturedIndex(0);
+        setTrendingRow(safeTrending.slice(0, 8));
+        setIndianRow(safeIndian.slice(0, 8));
       } catch (err) {
-        if (cancelled) return;
         console.error(err);
-        setError(
-          err?.message ||
-            "Failed to load titles. Check your network or API configuration."
-        );
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!cancelled) setLoading(false);
       }
     };
 
-    loadCategoryMovies();
-
+    loadHomeData();
     return () => {
       cancelled = true;
     };
-  }, [activeCategory, searchQuery, retryTick]);
+  }, []);
 
-  useEffect(() => {
-    if (!searchQuery.trim()) return;
+  const heroItem = featuredList[featuredIndex] || trendingRow[0] || null;
+  const heroTitle = heroItem?.title || heroItem?.name || "Featured Title";
+  const heroType = heroItem ? detectMediaType(heroItem, "movie") : "movie";
+  const safeHistory = Array.isArray(watchHistory) ? watchHistory : [];
 
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const searchResults = await searchMovies(searchQuery, activeCategory);
-        if (cancelled) return;
-        setMovies(Array.isArray(searchResults) ? searchResults : []);
-      } catch (err) {
-        if (cancelled) return;
-        console.error(err);
-        setError(err?.message || "Failed to search titles...");
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }, 400);
+  const visibleCount = isMobile ? 3 : 6;
+  const primaryGenres = HOME_GENRES.slice(0, visibleCount);
+  const moreGenres = HOME_GENRES.slice(visibleCount);
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [searchQuery, activeCategory, retryTick]);
-
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const searchResults = await searchMovies(searchQuery, activeCategory);
-      setMovies(Array.isArray(searchResults) ? searchResults : []);
-    } catch (err) {
-      console.error(err);
-      setError(err?.message || "Failed to search titles...");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSelectCategory = (catId) => {
-    setActiveCategory(catId);
-    setMoreOpen(false);
-    if (!REGIONAL_IDS.has(catId)) {
-      setSearchQuery("");
-    }
-  };
-
-  const openDetailPage = (item, fallbackType) => {
+  const handleOpenItem = (item, fallbackType = "movie") => {
     const resolvedType = detectMediaType(item, fallbackType);
     navigate(`/title/${resolvedType}/${item.id}`, {
       state: { item: { ...item, media_type: resolvedType } },
     });
   };
 
-  // Phone: 3 primary pills + "More"; Tablet/Desktop: 5 primary pills + "More" (always 1 row)
-  const visibleCount = isMobile ? 3 : 5;
-  const primaryCategories = CATEGORIES.slice(0, visibleCount);
-  const moreCategories = CATEGORIES.slice(visibleCount);
-  const activeInMore = moreCategories.find((c) => c.id === activeCategory);
-
-  const activeLabel = CATEGORIES.find((c) => c.id === activeCategory)?.label;
-  const isRegional = REGIONAL_IDS.has(activeCategory);
-  const trimmedQuery = searchQuery.trim();
-  const safeHistory = Array.isArray(watchHistory) ? watchHistory : [];
+  const handleJumpToLibrary = (categoryId) => {
+    setMoreOpen(false);
+    navigate(
+      categoryId === "all"
+        ? "/libraries"
+        : `/libraries?category=${encodeURIComponent(categoryId)}`
+    );
+  };
 
   return (
-    <div
-      className="home"
-      style={{ maxWidth: "100vw", overflowX: "hidden", boxSizing: "border-box" }}
-    >
-      <form onSubmit={handleSearch} className="search-form gloss-panel">
-        <input
-          type="text"
-          placeholder={
-            isRegional
-              ? `Search ${activeLabel} movies...`
-              : "Search movies & web series..."
-          }
-          className="search-input"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        <button type="submit" className="search-btn">
-          Search
-        </button>
-      </form>
-
-      {/* Row 1: Single Filter Row with 3 primary filters + "More" on phone */}
-      <div style={{ position: "relative", maxWidth: "100%" }}>
-        <div
-          className="category-tabs"
+    <div className="home">
+      {/* Featured Showcase Hero */}
+      {heroItem && (
+        <section
+          className="home-hero-banner gloss-panel"
           style={{
-            display: "flex",
-            flexWrap: "nowrap",
-            alignItems: "center",
-            gap: "8px",
-            overflowX: "auto",
-            scrollbarWidth: "none",
-            maxWidth: "100%",
+            backgroundImage:
+              heroItem.backdrop_path || heroItem.poster_path
+                ? `linear-gradient(180deg, rgba(11,13,19,0.22) 0%, rgba(11,13,19,0.92) 100%), url(https://image.tmdb.org/t/p/w1280${
+                    heroItem.backdrop_path || heroItem.poster_path
+                  })`
+                : undefined,
           }}
         >
-          {primaryCategories.map((cat) => (
+          <div className="home-hero-content">
+            <span className="home-hero-tag">Featured Spotlight</span>
+            <h1>{heroTitle}</h1>
+            <p>
+              {heroItem.overview ||
+                "Explore verified free releases, Indian cinema, and top-rated genres on StreamHeim."}
+            </p>
+            <div className="home-hero-actions">
+              <button
+                type="button"
+                className="search-btn"
+                onClick={() => handleOpenItem(heroItem, heroType)}
+              >
+                ▶ Play
+              </button>
+              <button
+                type="button"
+                className="category-pill"
+                onClick={() => handleOpenItem(heroItem, heroType)}
+              >
+                Watch Trailer
+              </button>
+              <button
+                type="button"
+                className="category-pill"
+                onClick={() => navigate("/libraries")}
+              >
+                Open Libraries →
+              </button>
+            </div>
+          </div>
+
+          {featuredList.length > 1 && (
+            <div className="home-hero-dots">
+              {featuredList.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`Featured slide ${idx + 1}`}
+                  className={`hero-dot ${idx === featuredIndex ? "active" : ""}`}
+                  onClick={() => setFeaturedIndex(idx)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 1-Row Genre & Discovery Filter Bar */}
+      <div className="filter-bar-wrapper">
+        <div className="category-tabs">
+          {primaryGenres.map((genre) => (
             <button
-              key={cat.id}
+              key={genre.id}
               type="button"
-              style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}
-              className={`category-pill ${
-                activeCategory === cat.id &&
-                (!trimmedQuery || REGIONAL_IDS.has(cat.id))
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => handleSelectCategory(cat.id)}
+              className="category-pill"
+              onClick={() => handleJumpToLibrary(genre.id)}
             >
-              {cat.label}
+              {genre.label}
             </button>
           ))}
-
           <button
             type="button"
-            style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}
-            className={`category-pill ${activeInMore ? "active" : ""}`}
+            className="category-pill"
             onClick={() => setMoreOpen((prev) => !prev)}
             aria-expanded={moreOpen}
           >
-            {activeInMore ? `${activeInMore.label} ▾` : `More ${moreOpen ? "▴" : "▾"}`}
+            More {moreOpen ? "▴" : "▾"}
           </button>
         </div>
 
         {moreOpen && (
-          <div
-            className="gloss-panel"
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "8px",
-              marginTop: "8px",
-              padding: "10px",
-              borderRadius: "14px",
-              maxWidth: "100%",
-              boxSizing: "border-box",
-            }}
-          >
-            {moreCategories.map((cat) => (
+          <div className="more-categories-drawer gloss-panel">
+            {moreGenres.map((genre) => (
               <button
-                key={cat.id}
+                key={genre.id}
                 type="button"
-                className={`category-pill ${
-                  activeCategory === cat.id ? "active" : ""
-                }`}
-                onClick={() => handleSelectCategory(cat.id)}
+                className="category-pill"
+                onClick={() => handleJumpToLibrary(genre.id)}
               >
-                {cat.label}
+                {genre.label}
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Row 2: Strictly 1 Row of Watch History (2 cards side-by-side, "..." truncation, "−" remove) */}
-      {safeHistory.length > 0 && !trimmedQuery && (
-        <section
-          className="history-section gloss-panel"
-          style={{ maxWidth: "100%", overflow: "hidden", boxSizing: "border-box" }}
-        >
+      {/* 1-Row Watch History (2 cards side-by-side, "..." truncation, "−" remove) */}
+      {safeHistory.length > 0 && (
+        <section className="history-section gloss-panel">
           <div className="section-heading-row">
             <h2>Watch History</h2>
             <span>{safeHistory.length} watched</span>
           </div>
-          <div
-            className="history-strip"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              gap: "10px",
-              width: "100%",
-              maxWidth: "100%",
-            }}
-          >
+          <div className="history-strip">
             {safeHistory.slice(0, 2).map((entry) => (
               <div
                 key={`${entry.media_type}-${entry.id}`}
                 className="history-rect-card"
-                onClick={() => openDetailPage(entry, entry.media_type)}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  minWidth: 0,
-                  overflow: "hidden",
-                  position: "relative",
-                  paddingRight: "32px",
-                }}
+                onClick={() => handleOpenItem(entry, entry.media_type)}
               >
                 <img
                   src={
@@ -302,61 +222,19 @@ function Home() {
                         "https://via.placeholder.com/300x180?text=StreamHeim"
                   }
                   alt={entry.title}
-                  style={{ flex: "0 0 auto" }}
                 />
-                <div
-                  className="history-rect-info"
-                  style={{ minWidth: 0, flex: 1, overflow: "hidden" }}
-                >
-                  <strong
-                    title={entry.title}
-                    style={{
-                      display: "block",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {entry.title}
-                  </strong>
-                  <span
-                    style={{
-                      display: "block",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {entry.media_type === "tv" ? "Series" : "Movie"}
-                  </span>
+                <div className="history-rect-info">
+                  <strong title={entry.title}>{entry.title}</strong>
+                  <span>{entry.media_type === "tv" ? "Series" : "Movie"}</span>
                 </div>
                 <button
                   type="button"
+                  className="history-remove-btn"
                   aria-label={`Remove ${entry.title} from watch history`}
                   title="Remove from Watch History"
                   onClick={(e) => {
                     e.stopPropagation();
                     removeFromWatchHistory(entry.id, entry.media_type);
-                  }}
-                  style={{
-                    position: "absolute",
-                    right: "6px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    width: "22px",
-                    height: "22px",
-                    borderRadius: "999px",
-                    border: "1px solid rgba(255, 255, 255, 0.25)",
-                    background: "rgba(220, 38, 38, 0.88)",
-                    color: "#fff",
-                    fontSize: "15px",
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    padding: 0,
                   }}
                 >
                   −
@@ -367,39 +245,61 @@ function Home() {
         </section>
       )}
 
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-          <button type="button" onClick={triggerRetry}>
-            Retry
-          </button>
-        </div>
-      )}
+      {/* Trending Spotlight Row */}
+      <div className="section-heading-row">
+        <h2>Trending Now</h2>
+        <button
+          type="button"
+          className="category-pill"
+          onClick={() => handleJumpToLibrary("trending")}
+        >
+          See All
+        </button>
+      </div>
 
       {loading ? (
         <div className="loading">Loading...</div>
-      ) : movies.length === 0 ? (
-        <div className="loading">
-          {trimmedQuery
-            ? `No ${isRegional ? `${activeLabel} ` : ""}titles found for "${trimmedQuery}".`
-            : `No titles available right now under ${activeLabel || "this filter"}.`}
-        </div>
       ) : (
         <div className="movies-grid">
-          {movies.map((item) => {
-            const resolvedType = detectMediaType(
-              item,
-              activeCategory === "web_series" ? "tv" : "movie"
-            );
+          {trendingRow.map((item) => {
+            const resolvedType = detectMediaType(item, "movie");
             return (
               <MovieCard
                 movie={{ ...item, media_type: resolvedType }}
-                key={`${resolvedType}-${item.id}-${item.youtube_video_id || ""}`}
-                onSelect={() => openDetailPage(item, resolvedType)}
+                key={`trend-${resolvedType}-${item.id}`}
+                onSelect={() => handleOpenItem(item, resolvedType)}
               />
             );
           })}
         </div>
+      )}
+
+      {/* Indian Cinema Spotlight Row */}
+      {!loading && indianRow.length > 0 && (
+        <>
+          <div className="section-heading-row" style={{ marginTop: "24px" }}>
+            <h2>Popular in India</h2>
+            <button
+              type="button"
+              className="category-pill"
+              onClick={() => handleJumpToLibrary("indian")}
+            >
+              See All
+            </button>
+          </div>
+          <div className="movies-grid">
+            {indianRow.map((item) => {
+              const resolvedType = detectMediaType(item, "movie");
+              return (
+                <MovieCard
+                  movie={{ ...item, media_type: resolvedType }}
+                  key={`ind-${resolvedType}-${item.id}`}
+                  onSelect={() => handleOpenItem(item, resolvedType)}
+                />
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
