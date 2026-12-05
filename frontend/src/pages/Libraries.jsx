@@ -37,11 +37,10 @@ function Libraries() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { watchHistory, removeFromWatchHistory } = useMovieContext();
 
-  const urlCategory = searchParams.get("category") || "all";
+  const selectedCategory = searchParams.get("category") || "all";
   const urlQuery = searchParams.get("q") || "";
 
   const [searchQuery, setSearchQuery] = useState(urlQuery);
-  const [selectedCategory, setSelectedCategory] = useState(null);
   const [movies, setMovies] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -50,8 +49,6 @@ function Libraries() {
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth : 1280
   );
-
-  const activeCategory = selectedCategory || urlCategory;
 
   useEffect(() => {
     const handleResize = () => setViewportWidth(window.innerWidth);
@@ -66,7 +63,6 @@ function Libraries() {
   useEffect(() => {
     const onResetHome = () => {
       setSearchQuery("");
-      setSelectedCategory("all");
       setSearchParams({});
       setMoreOpen(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -85,7 +81,7 @@ function Libraries() {
       setLoading(true);
       setError(null);
       try {
-        const results = await getMoviesByCategory(activeCategory);
+        const results = await getMoviesByCategory(selectedCategory);
         if (cancelled) return;
         setMovies(Array.isArray(results) ? results : []);
       } catch (err) {
@@ -107,7 +103,7 @@ function Libraries() {
     return () => {
       cancelled = true;
     };
-  }, [activeCategory, searchQuery, retryTick]);
+  }, [selectedCategory, searchQuery, retryTick]);
 
   useEffect(() => {
     if (!searchQuery.trim()) return;
@@ -117,7 +113,7 @@ function Libraries() {
       setLoading(true);
       setError(null);
       try {
-        const searchResults = await searchMovies(searchQuery, activeCategory);
+        const searchResults = await searchMovies(searchQuery, selectedCategory);
         if (cancelled) return;
         setMovies(Array.isArray(searchResults) ? searchResults : []);
       } catch (err) {
@@ -135,15 +131,27 @@ function Libraries() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, activeCategory, retryTick]);
+  }, [searchQuery, selectedCategory, retryTick]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setSearchParams(
+        selectedCategory === "all" ? {} : { category: selectedCategory }
+      );
+      return;
+    }
+
+    const nextParams = {};
+    if (selectedCategory !== "all") nextParams.category = selectedCategory;
+    nextParams.q = trimmed;
+    setSearchParams(nextParams);
+
     setLoading(true);
     setError(null);
     try {
-      const searchResults = await searchMovies(searchQuery, activeCategory);
+      const searchResults = await searchMovies(trimmed, selectedCategory);
       setMovies(Array.isArray(searchResults) ? searchResults : []);
     } catch (err) {
       console.error(err);
@@ -154,12 +162,14 @@ function Libraries() {
   };
 
   const handleSelectCategory = (catId) => {
-    setSelectedCategory(catId);
-    setSearchParams(catId === "all" ? {} : { category: catId });
-    setMoreOpen(false);
-    if (!REGIONAL_IDS.has(catId)) {
+    const nextParams = catId === "all" ? {} : { category: catId };
+    if (REGIONAL_IDS.has(catId) && searchQuery.trim()) {
+      nextParams.q = searchQuery.trim();
+    } else if (!REGIONAL_IDS.has(catId)) {
       setSearchQuery("");
     }
+    setSearchParams(nextParams);
+    setMoreOpen(false);
   };
 
   const openDetailPage = (item, fallbackType) => {
@@ -173,12 +183,12 @@ function Libraries() {
     viewportWidth <= 640 ? 3 : viewportWidth <= 1024 ? 5 : 7;
   const primaryCategories = LIBRARY_CATEGORIES.slice(0, visibleCount);
   const moreCategories = LIBRARY_CATEGORIES.slice(visibleCount);
-  const activeInMore = moreCategories.find((c) => c.id === activeCategory);
+  const activeInMore = moreCategories.find((c) => c.id === selectedCategory);
 
   const activeLabel = LIBRARY_CATEGORIES.find(
-    (c) => c.id === activeCategory
+    (c) => c.id === selectedCategory
   )?.label;
-  const isRegional = REGIONAL_IDS.has(activeCategory);
+  const isRegional = REGIONAL_IDS.has(selectedCategory);
   const trimmedQuery = searchQuery.trim();
   const safeHistory = Array.isArray(watchHistory) ? watchHistory : [];
 
@@ -206,7 +216,6 @@ function Libraries() {
         <span>{activeLabel || "All"}</span>
       </div>
 
-      {/* Single Filter Row: All, Free Movies, Indian + Genres + More */}
       <div className="filter-bar-wrapper">
         <div className="category-tabs">
           {primaryCategories.map((cat) => (
@@ -214,7 +223,7 @@ function Libraries() {
               key={cat.id}
               type="button"
               className={`category-pill ${
-                activeCategory === cat.id &&
+                selectedCategory === cat.id &&
                 (!trimmedQuery || REGIONAL_IDS.has(cat.id))
                   ? "active"
                   : ""
@@ -244,7 +253,7 @@ function Libraries() {
                 key={cat.id}
                 type="button"
                 className={`category-pill ${
-                  activeCategory === cat.id ? "active" : ""
+                  selectedCategory === cat.id ? "active" : ""
                 }`}
                 onClick={() => handleSelectCategory(cat.id)}
               >
@@ -255,7 +264,6 @@ function Libraries() {
         )}
       </div>
 
-      {/* 1-Row Watch History (2 cards side-by-side, "..." truncation, "−" remove) */}
       {safeHistory.length > 0 && !trimmedQuery && (
         <section className="history-section gloss-panel">
           <div className="section-heading-row">
@@ -322,7 +330,7 @@ function Libraries() {
           {movies.map((item) => {
             const resolvedType = detectMediaType(
               item,
-              activeCategory === "web_series" ? "tv" : "movie"
+              selectedCategory === "web_series" ? "tv" : "movie"
             );
             return (
               <MovieCard

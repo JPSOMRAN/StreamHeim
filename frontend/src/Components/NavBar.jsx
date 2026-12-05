@@ -1,4 +1,4 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useMovieContext } from "../context/MovieContext";
 import { detectMediaType } from "../services/api";
@@ -6,8 +6,17 @@ import "../css/NavBar.css";
 
 function NavBar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const { watchHistory, removeFromWatchHistory } = useMovieContext();
+
+  const searchParams = new URLSearchParams(location.search);
+  const currentCategory = searchParams.get("category");
+
+  const isTrendingActive =
+    location.pathname === "/libraries" && currentCategory === "trending";
+  const isLibrariesActive =
+    location.pathname === "/libraries" && !isTrendingActive;
 
   const handleResetHome = () => {
     window.dispatchEvent(new Event("streamheim:reset-home"));
@@ -73,21 +82,21 @@ function NavBar() {
           <span className="nav-text">Favourites</span>
         </NavLink>
 
-        <NavLink
+        <Link
           to="/libraries"
-          className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+          className={`nav-link ${isLibrariesActive ? "active" : ""}`}
         >
           <span className="nav-icon">▤</span>
           <span className="nav-text">Libraries</span>
-        </NavLink>
+        </Link>
 
-        <NavLink
+        <Link
           to="/libraries?category=trending"
-          className="nav-link"
+          className={`nav-link ${isTrendingActive ? "active" : ""}`}
         >
           <span className="nav-icon">↗</span>
           <span className="nav-text">Trending</span>
-        </NavLink>
+        </Link>
       </nav>
 
       {/* Desktop & Tablet Sidebar Continue Watching */}
