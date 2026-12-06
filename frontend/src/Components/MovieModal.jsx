@@ -365,7 +365,6 @@ function MovieModal({ movieId, mediaType = "movie", onClose }) {
         )}
       </div>
     </div>
-    
   );
 }
 
