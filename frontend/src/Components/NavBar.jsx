@@ -166,5 +166,4 @@ function NavBar() {
     </aside>
   );
 }
-
 export default NavBar;
