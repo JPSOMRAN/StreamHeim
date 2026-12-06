@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import "../css/LandingAuth.css";
 
+
 const MARVEL_COLLAGE_URL =
   "https://wallpapercave.com/wp/wp15528804.jpg";
 
