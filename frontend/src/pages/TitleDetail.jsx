@@ -918,4 +918,5 @@ function TitleDetail() {
   );
 }
 
+
 export default TitleDetail;
