@@ -63,6 +63,7 @@ function MovieCard({ movie, onSelect }) {
             ♥
           </button>
         </div>
+        
       </div>
 
       <div className="movie-info">
